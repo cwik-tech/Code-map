@@ -84,6 +84,9 @@ test('AC8 AC16 copied facts equal stored analysis and derived facts equal source
   for (const path of ['src/run.ts', 'src/old.ts', 'src/stale.ts', 'src/user.ts']) {
     const file = index.files.find((item) => item.path === path);
     const original = stored.data.analysis.files.find((item) => item.path === file.path);
+    const { language, purpose, purposeSource, bytes, tokens, exports, ...copied } = file;
+    const { language: originalLanguage, ...originalFacts } = original;
+    assert.deepEqual({ ...copied, exports: exports.map(({ signature, documented, ...exp }) => exp) }, originalFacts);
     assert.deepEqual(file.imports, original.imports);
     assert.deepEqual(file.importers, original.importers);
     assert.deepEqual(file.tests, original.tests);
@@ -103,6 +106,11 @@ test('AC8 AC16 copied facts equal stored analysis and derived facts equal source
   assert.match(f.run('file', 'src/old.ts').stdout, /undocumentedExports:.*old/);
   assert.match(f.run('file', 'package.json').stdout, /build.*test/);
   assert.match(f.run('file', 'prisma/schema.prisma').stdout, /Item/);
+  f.put('docs/code-map/descriptions.json', JSON.stringify({ files: { 'src/old.ts': 'Revises the old purpose.', 'src/run.ts': 'A lower-priority description.' } }));
+  assert.equal(f.run('--worktree').status, 0);
+  const refreshed = readIndex(f.repo);
+  assert.equal(refreshed.files.find((item) => item.path === 'src/old.ts').purpose, 'Revises the old purpose.');
+  assert.equal(refreshed.files.find((item) => item.path === 'src/run.ts').purpose, 'Runs the task. Runs one task.');
 });
 
 test('AC3 a file with thirty short exports fits the provisional file limit', (t) => {

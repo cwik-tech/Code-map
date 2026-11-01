@@ -1,5 +1,43 @@
 # Verification roadmap status
 
+## Codebase index phase 1 on 2026-11-01
+
+Implementation started on `code-index` at `31011e8`. During the run, HEAD advanced to `d4ec1a0` through a concurrent commit.
+This implementation turn issued no repository commit or push command. The concurrent commit is retained; later corrections remain uncommitted.
+The [index reference](codebase-index.md) describes the commands and storage.
+The [implementation notes](work/2026-11-01-code-index/implementation-notes.md) record decisions, deviations and Codex hook evidence.
+The scope file remains unchanged. The concurrent commit included it.
+
+Runtime: Node `v24.21.0`, TypeScript `6.0.3`. No dependency was added.
+
+| Check | Result |
+| --- | --- |
+| `node --test test/codebase-index-cli.test.mjs` | Exit 0; 5 passed |
+| `node --test test/codebase-index-core.test.mjs` | Exit 0; 7 passed |
+| `node --test test/codebase-index-freshness.test.mjs` | Exit 0; 19 passed |
+| `node --test test/codebase-index-hooks.test.mjs` | Exit 0; 19 passed, including full-line markers and append spacing |
+| `node --test test/codebase-index-lookups.test.mjs` | Exit 0; 4 passed |
+| `node --test test/codebase-index-python.test.mjs` | Exit 0; 2 passed |
+| `node --test test/codebase-index-storage.test.mjs` | Exit 0; 3 passed |
+| `taskpolicy -c background node --test --test-concurrency=2 test/*.test.mjs` | Exit 1; 2166 tests, 2163 passed, 2 failed, 1 skipped; duration 2414366.69075 ms |
+| `node --test test/adapters-results.test.mjs` | Isolated rerun: exit 0; 11 passed; duration 231.527416 ms |
+| `node --test test/hypotheses.test.mjs` | Isolated rerun: exit 0; 7 passed; duration 2679.23675 ms |
+| Syntax and size | All 23 changed source/test modules pass syntax checks. Every changed module is within 300 lines; the largest changed source module and `bin/code-map.mjs` have 291 lines |
+| Typecheck and lint | Not configured. Neither result is claimed |
+| Local index smoke | Exit 0; 731 estimated tokens in the brief. Freshness exits 0. File and symbol lookups succeed. The generated index is removed after the smoke |
+| Local static verification | `V-20261101T172056Z-7a1533f0`: exit 3, INSUFFICIENT_EVIDENCE; no failed or blocking checks. Structural Integrity 2; Change Completeness 2; Verification Coverage and Behavioral Confidence unassessed |
+| Whitespace and documentation links | No whitespace errors or broken relative links in the changed documentation |
+
+The full run overlapped late implementation corrections and the concurrent commit. Every index test file was rerun on the final source: 59 tests passed, with no skips.
+The adapter failure exceeded its two-second timing assertion. The hypotheses comparison differed in analysis evidence IDs during source changes.
+Neither failure reproduced alone. The full run is not recorded as green.
+The skipped case requires installed XState. No dependency was added for it.
+
+Static verification lacks bound test, coverage and independent oracle evidence. Its feature-consumer contract and acceptance obligations remain UNKNOWN.
+It also cannot exclude hidden importers. The static result is not an approval.
+Reference-repository size acceptance, tokenizer calibration, timing acceptance and human hook-context acceptance remain pending under the brief.
+Without an explicit budget, complete output takes precedence over provisional size targets for large records.
+
 ## Reliability fixes on 2026-10-27
 
 Scope: fix the reproduced audit defects on local `main`, based on `84d1913b190e61cd6b7ba47757c518f604d0d3b8`, then update remote `main`.

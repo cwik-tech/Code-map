@@ -23,6 +23,7 @@
 - Readers verify checksums and load one generation into memory. A concurrent prune can cause a retry before any output is emitted.
 - Published markers prevent pruning another writer's unpublished generation. Old published generations are removed after publication.
 - The index retains all lookup facts. Removing a stored analysis does not remove navigation facts.
+- A refresh reuses header purposes when file contents and the header reader are unchanged. Headerless files still apply current descriptions without another syntax parse.
 - The token estimate is provisionally four UTF-8 bytes per token. All provisional limits live in `lib/codebase-index/limits.mjs`.
 - The budget floor is 256 estimated tokens. The next complete record can require a larger page minimum, which the error reports.
 - The implementation refuses a budget that cannot hold that record. It does not split a signature, route candidate or channel record in the middle.
@@ -53,6 +54,11 @@ The installer therefore merges project `.codex/hooks.json`. It never writes user
 Human acceptance of a new Claude or Codex session remains deferred as AC14. Source confirmation does not establish that acceptance.
 
 ## 2026-11-01: documentation impact audit
+
+The checkout started at `31011e8` on the requested new branch. The reflog later recorded commit `d4ec1a0` at 12:17:24 local time.
+This turn issued no repository commit or push command. The commit is retained because its creation was outside this turn's commands.
+It includes the initial implementation and the previously untracked scope file. Later corrections remain in the working tree.
+The scope content digest remains `84963a703949246b1021aa16f1ba9da2d1b32d3f89112d960830dc111d578a2c`.
 
 | Document | Previous gap | Action |
 | --- | --- | --- |
