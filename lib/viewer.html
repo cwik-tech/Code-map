@@ -911,9 +911,11 @@ function stopPlay() { if (state.playing) clearInterval(state.playing); state.pla
 /* ---------- blast radius: what a change can affect, and which tests check it ---------- */
 /** Test files that run (*.test.*, *.spec.*); helpers under test/ only pass imports through. */
 const RUNNABLE = (() => {
-  const all = DATA.testFiles || [];
-  const named = all.filter((t) => t.path.endsWith('.py') || (t.language === 'shell' && t.runnable !== false) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(t.path));
-  return new Set((named.length ? named : all).map((t) => t.path));
+  const all = (DATA.testFiles || []).filter((t) => t.language !== 'shell');
+  const named = all.filter((t) => t.path.endsWith('.py') || /\.(test|spec)\.[cm]?[jt]sx?$/.test(t.path));
+  // Shell tests have their own runnable flag, so they never hide the other tests from the name fallback.
+  const shell = (DATA.testFiles || []).filter((t) => t.language === 'shell' && t.runnable !== false);
+  return new Set([...(named.length ? named : all), ...shell].map((t) => t.path));
 })();
 /** Who imports each path, across source files and test files. */
 const importers = new Map();

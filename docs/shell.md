@@ -19,7 +19,10 @@ Code-map reads a file as a shell script in these cases:
 A launcher such as `bin/cf` has no extension, so its first line decides.
 Code-map checks at most 2,000 files without an extension.
 It skips names that are never scripts, such as `LICENSE`, `Makefile` and `Dockerfile`.
-It skips symbolic links and files larger than 1 MiB. It also skips a file without an extension when its first 1,024 characters contain a NUL byte.
+It does not read a symbolic link, also not a `.sh` link, because in the working tree a link can lead to any file of the computer. Git lists no file below a linked folder.
+It skips files larger than 1 MiB before it reads them.
+A skipped `.sh`, `.bash`, `.zsh`, `.ksh` or `.bats` file is in the `shell.skipped` list with the reason.
+It also skips a file without an extension when its first 1,024 characters contain a NUL byte.
 
 The dialect comes from the extension for `.zsh`, `.bash` and `.bats`.
 For other files, the first line decides, and a `.sh` file without one is POSIX sh.
@@ -72,7 +75,19 @@ Code-map makes a dependency edge for each of these commands:
 | A variable whose value is a shell script of the repository | `mode: "path"`, `kind: "side-effect"`, for example a fake tool that a test passes to the code under test |
 
 Wrappers do not hide the command: `exec`, `command`, `env`, `nohup`, `nice`, `timeout`, `sudo` and some others.
+Code-map knows the options of each wrapper that take a value, for example `env -u NAME` and `timeout -s KILL 5`.
 In a bats file, `run` is a wrapper too.
+A shell with `-c` runs a command string, and a shell with `-s` reads standard input, also in combined flags such as `-ec`. Thus `sh -s bin/tool` gives no edge, because `bin/tool` is an argument there.
+
+An unquoted here-document body expands `$(...)` and backquotes, so their commands count, as in this example:
+
+```sh
+cat <<EOF
+$(./helper.sh)
+EOF
+```
+
+A here-document with a quoted delimiter, such as `<<'EOF'`, is text.
 
 Other programs, such as `git`, `jq` and `orca`, are tools, not files of the repository.
 The `shell.tools` list of each file names them.
@@ -91,7 +106,19 @@ These forms have a static value:
 - `$(dirname X)`, `$(basename X)`, `$(realpath X)`, `$(readlink -f X)`, `$(cd X && pwd)` and `$(git rev-parse --show-toplevel)`
 - A variable with one static value in the script
 
-A value from an argument, the environment, `$HOME`, `~`, the working folder or other command output is unknown.
+A variable has the value of its last assignment before the use, in source order, also within one line.
+These rules make a value unknown:
+
+- `read`, `getopts`, `mapfile`, `readarray`, `vared`, `printf -v` and `unset` set the variable at run time.
+- A loop sets its variable at run time, also after the loop.
+- An assignment under a condition, such as `[[ -n $x ]] || x=y`, can keep the earlier value. The value is known only when both values agree.
+- In a function, an assignment that another function makes without `local` can come first.
+
+A prefix assignment, such as `p=x cmd`, sets the variable for that command only.
+An assignment in a command substitution or a subshell does not reach the script.
+
+A value from an argument, the environment, the working folder or other command output is unknown.
+A path in `$HOME` or `~`, an absolute path such as `/usr/bin/env` and a path that leaves the repository are outside the repository, so they give no edge.
 A relative path depends on the working folder at run time.
 Code-map tries the folder of the script first, then the repository root.
 
@@ -113,7 +140,13 @@ case $cmd in
 esac
 ```
 
-A run of the script with a literal first argument reaches the functions of the matching arm, and the `(script)` unit.
+A run of the script with a literal first argument reaches the `(script)` unit and the functions of the arm that the shell selects:
+
+- The arms match in source order, and the first match wins. Thus with `s*)` before `setup)`, a run with `setup` selects the `s*` arm.
+- `;&` also runs the next arm. `;;&` (bash) and `;|` (zsh) go on to test the next arms.
+- A quoted pattern is literal, so `"[")` matches only `[`. `*`, `?` and closed bracket expressions are globs.
+- A pattern with an expansion, an extended glob such as `@(a|b)`, or a character class such as `[[:alpha:]]` is unknown. When such an arm comes before the match, the run names no function.
+
 A first argument that is not literal reaches only the `(script)` unit.
 The `shell.subcommands` list of the file names each word and its functions.
 
@@ -157,8 +190,11 @@ For example, the helper `cf() { OUT=$(zsh "$CF" "$@") }` and the action `cf setu
 A case is a failure check when it expects a nonzero exit status:
 
 - An argument such as `fail`, `failure`, `error` or `nonzero`, as in `expect fail "name" dir`
-- A condition such as `RC != 0`, `$status -ne 0` or `(( rc ))`
-- In bats, `assert_failure`, `run !` or a `$status` comparison with a value other than 0
+- A condition such as `RC != 0`, `$status -ne 0`, `(( rc ))`, or an equality with a status other than 0, such as `$status -eq 2`
+- In bats, `assert_failure` or `run !`
+
+In a bats case, shunit2 function or bashunit function, a status check is about the last action before it, for example the last `run`.
+Thus a case that runs `tool setup`, checks status 0, then runs `tool lint` and checks a nonzero status, has a failure check for `lint` only.
 
 A check helper that runs its condition with `eval` checks nothing when the call gives no condition.
 For example, `check "name"'[[ -f x ]]'` joins the name and the condition into one argument, so the condition is part of the name.
@@ -170,10 +206,12 @@ Code-map counts no assertion for that case, so it gets a `TEST-NO-ASSERTIONS` fi
 - Paths from arguments, the environment and command output are unknown. Each such edge stays dynamically unresolved.
 - `eval` text and `bash -c` text are not parsed, except the condition text of an ad hoc check helper.
 - A function that a script defines with a computed name, or calls with a computed name, is unknown.
-- The zsh short form of `if` with a `{ … }` body, such as `if [[ -f x ]] { … }`, is a syntax error. The short forms of the loops are supported.
+- The zsh short form of `if` with a `{ … }` body, such as `if [[ -f x ]] { … }`, is a syntax error. The short loop forms `while [[ … ]] { … }`, `for x (a b) { … }` and `repeat 3 { … }` parse. zsh itself rejects `until false { … }` after a simple command.
 - The case actions of ad hoc check helpers come from the order of the statements. A helper that sets up state in another way can give a case with the wrong references.
-- The parser stops at 1 MiB per file, 64 levels of nesting and 200,000 syntax nodes. A file at a limit is in the `shell.skipped` list, and the shell state is UNKNOWN.
+- The parser stops at 1 MiB per file, 64 levels of nesting and 200,000 syntax nodes. Nested expansions, such as `${a:-${b:-…}}`, count as nesting levels too. A file at a limit is in the `shell.skipped` list, and the shell state is UNKNOWN.
+- A shell source that the working tree deleted since its commit stays in the change list. A shell source that an older commit deleted is in the history only when its path has a shell extension.
+- On the zsh function library of macOS (1,203 files of completion code), 93% of the files parse without a syntax error. The rest use rare zsh pattern forms, such as `(#b)` flags and case patterns that contain blanks.
 
-The folders of the shell sources are in `shell.roots`. They are not source roots, so a change that adds the first script in a new folder keeps the base and the head comparable.
+The top-level folders of the shell sources are in `shell.roots`, with the path of each script at the top level. They are not source roots, so a change that adds the first script in a new folder keeps the base and the head comparable.
 
 The `shell` block of the analysis and of the summary gives the state, the number of source and test scripts, the dialects, the scripts with syntax errors, the number of unresolved paths and the skipped files.

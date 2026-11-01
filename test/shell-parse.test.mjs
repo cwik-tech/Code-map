@@ -41,7 +41,9 @@ test('quotes, expansions, substitutions and here-documents keep the commands ins
   assert.equal(result.tree.heredocs, 2);
   const commands = result.commands.map((command) => staticText(command.words[0])).filter(Boolean);
   for (const name of ['echo', 'date', 'count', 'git', 'mktemp', 'cat', 'sort', 'diff', 'fail']) assert.ok(commands.includes(name), name);
-  assert.ok(!commands.includes('inside') && !commands.includes('no'), 'a here-document body is text, not commands');
+  // An unquoted here-document body expands $(...), but the body of a quoted delimiter is text.
+  assert.ok(commands.includes('inside') && !commands.includes('no'));
+  assert.ok(!commands.includes('not-a-command'));
 });
 
 test('zsh globs, arrays and subscripts are words, not syntax errors', () => {
@@ -112,8 +114,8 @@ test('failure exits are exit and return with a status other than 0, and calls of
 
 test('a top-level case on $1, directly or through a variable, is the subcommand dispatch', () => {
   const direct = facts('setup() { :; }\nlint() { :; }\nusage() { :; }\ncase "$1" in\n  setup) setup "$@" ;;\n  lint|check) lint ;;\n  *) usage; exit 1 ;;\nesac\n');
-  assert.deepEqual(direct.dispatch.arms.map((arm) => [arm.words, arm.functions]), [[['setup'], ['setup']], [['lint', 'check'], ['lint']]]);
-  assert.deepEqual(direct.dispatch.fallback, ['usage']);
+  assert.deepEqual(direct.dispatch.arms.map((arm) => [arm.words, arm.functions]), [[['setup'], ['setup']], [['lint', 'check'], ['lint']], [[], ['usage']]]);
+  assert.deepEqual(direct.dispatch.arms[2].patterns, [{ regex: '^.*$' }]);
   const variable = facts('cmd_main() { :; }\ncmd=${1:-}\nshift\ncase $cmd in\n  "") cmd_main ;;\nesac\n', 'zsh');
   assert.deepEqual(variable.dispatch.arms[0].words, ['']);
   assert.equal(facts('f() { :; }\ncase $OTHER in a) f ;; esac\n').dispatch, null);
@@ -134,12 +136,12 @@ test('static values follow the script location, defaults and folder commands, an
   const result = facts(text, 'zsh');
   const evaluate = createEvaluator({ path: 'test/cf.sh', dialect: 'zsh', assignments: result.assignments });
   const echo = result.commands.find((command) => staticText(command.words[0]) === 'echo');
-  const values = echo.words.slice(1).map((word) => repositoryCandidates(evaluate(word, { line: echo.line, unit: null }), 'test/cf.sh'));
+  const values = echo.words.slice(1).map((word) => repositoryCandidates(evaluate(word, { seq: echo.seq, unit: null }), 'test/cf.sh'));
   assert.deepEqual(values, [['bin/cf'], [''], ['test/lib.sh'], ['test/factory'], ['x'], [], [], []]);
   // zsh gives $0 the function name inside a function, so ${0:A:h} is unknown there.
   const inside = facts('f() { local d=${0:A:h}; source "$d/lib.sh"; }\n', 'zsh');
   const source = inside.commands.find((command) => staticText(command.words[0]) === 'source');
-  assert.equal(createEvaluator({ path: 'bin/x', dialect: 'zsh', assignments: inside.assignments })(source.words[1], { line: source.line, unit: 'f' }), null);
+  assert.equal(createEvaluator({ path: 'bin/x', dialect: 'zsh', assignments: inside.assignments })(source.words[1], { seq: source.seq, unit: 'f' }), null);
   // A relative path depends on the working folder: the script folder first, then the repository root.
   assert.deepEqual(repositoryCandidates('lib/common.sh', 'bin/tool'), ['bin/lib/common.sh', 'lib/common.sh']);
 });
