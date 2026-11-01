@@ -115,7 +115,7 @@ test('failure exits are exit and return with a status other than 0, and calls of
 test('a top-level case on $1, directly or through a variable, is the subcommand dispatch', () => {
   const direct = facts('setup() { :; }\nlint() { :; }\nusage() { :; }\ncase "$1" in\n  setup) setup "$@" ;;\n  lint|check) lint ;;\n  *) usage; exit 1 ;;\nesac\n');
   assert.deepEqual(direct.dispatch.arms.map((arm) => [arm.words, arm.functions]), [[['setup'], ['setup']], [['lint', 'check'], ['lint']], [[], ['usage']]]);
-  assert.deepEqual(direct.dispatch.arms[2].patterns, [{ regex: '^.*$' }]);
+  assert.deepEqual(direct.dispatch.arms[2].patterns, [{ tokens: [{ star: true }] }]);
   const variable = facts('cmd_main() { :; }\ncmd=${1:-}\nshift\ncase $cmd in\n  "") cmd_main ;;\nesac\n', 'zsh');
   assert.deepEqual(variable.dispatch.arms[0].words, ['']);
   assert.equal(facts('f() { :; }\ncase $OTHER in a) f ;; esac\n').dispatch, null);

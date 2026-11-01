@@ -135,3 +135,17 @@ test('17: wrapper and interpreter options do not hide a script or invent one', (
 test('18: the zsh short while loop parses, and zsh rejects the same form after a simple command too', () => {
   assert.deepEqual(parseShell('while [[ -e x ]] { print y }\nuntil false; { print z }\n', { dialect: 'zsh' }).errors, []);
 });
+
+test('a case pattern from a scanned script never throws and stays fast: reversed ranges, open brackets and many stars', async () => {
+  const { patternOf, dispatched } = await import('../lib/shell/dispatch.mjs');
+  const word = (text) => ({ parts: [{ type: 'literal', value: text }], text });
+  const arm = (text, name) => ({ patterns: [patternOf(word(text))], functions: [name], terminator: ';;' });
+  const dispatch = { arms: [arm('[z-a]', 'reversed'), arm('[ab', 'open'), arm('*a*a*a*a*a*a*a*a*b', 'stars'), arm('[!x]?', 'set')] };
+  assert.deepEqual(dispatched(dispatch, 'z'), ['reversed']);
+  assert.deepEqual(dispatched(dispatch, '[ab'), ['open']);
+  const started = performance.now();
+  assert.deepEqual(dispatched(dispatch, 'a'.repeat(3000)), []);
+  assert.ok(performance.now() - started < 500);
+  assert.deepEqual(dispatched(dispatch, 'yq'), ['set']);
+  assert.deepEqual(dispatched(dispatch, 'a'.repeat(8) + 'b'), ['stars']);
+});
