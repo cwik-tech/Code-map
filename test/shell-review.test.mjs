@@ -149,3 +149,10 @@ test('a case pattern from a scanned script never throws and stays fast: reversed
   assert.deepEqual(dispatched(dispatch, 'yq'), ['set']);
   assert.deepEqual(dispatched(dispatch, 'a'.repeat(8) + 'b'), ['stars']);
 });
+
+test('a bracket expression with a long body counts toward the pattern size limit', async () => {
+  const { patternOf } = await import('../lib/shell/dispatch.mjs');
+  const word = (text) => ({ parts: [{ type: 'literal', value: text }], text });
+  assert.deepEqual(patternOf(word(`[${'ab'.repeat(5000)}]*`)), { unknown: true });
+  assert.ok(patternOf(word('[a-c]x')).tokens);
+});
