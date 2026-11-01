@@ -1,6 +1,6 @@
 ---
 name: code-map
-description: Runs Code-map on JavaScript, TypeScript, React, Electron and Python repositories for a structural check, a change verification or an impact review. Use after major work or a refactor, before a merge, when planning a multi-file change, when investigating missing consumer updates or when choosing tests for changed code. Skip isolated copy, formatting and documentation edits unless dependency analysis is requested.
+description: Runs Code-map on JavaScript, TypeScript, React, Electron, Python and shell-script repositories for a structural check, a change verification or an impact review. Use after major work or a refactor, before a merge, when planning a multi-file change, when investigating missing consumer updates or when choosing tests for changed code. Skip isolated copy, formatting and documentation edits unless dependency analysis is requested.
 ---
 
 # Investigate change impact with Code-map
@@ -26,6 +26,7 @@ Cautions:
 - A finding is a lead, not a verdict. Read the source before you report it. The test-scan statistics need the same check: an unusual test style (for example a test function that a helper passes in) can hide cases.
 - A file over a line budget is a lead about structure, not a defect.
 - Python support needs a Python 3.8+ interpreter on the machine. It covers imports, definitions, complexity, cycles, pytest and unittest cases, declared packages, entry points, orphaned modules, failure paths, public names and signatures, Pydantic constraints, environment settings and Hypothesis property tests. Python type evidence comes only from bound mypy or pyright reports. Ruff reports are lint information only. Code-map never installs or runs these tools during a scan. Dynamic imports and plugin registration stay UNKNOWN. Never set `python.interpreter` to a path: Code-map refuses it. Read the `python` block of the summary for the interpreter and the skipped files.
+- Shell support needs nothing on the machine: Code-map parses sh, bash and zsh scripts itself and runs none of them. Launchers without an extension count when their first line names a shell. Shell tests give cases for bats, shunit2, bashunit, ShellSpec and ad hoc `check`-style helpers, with links to the launcher functions that their action reaches through a `case "$1"` dispatch. Paths from arguments, the environment or command output stay dynamically unresolved. Read the `shell` block of the summary for the dialects, the malformed scripts and the skipped files.
 - Large repositories, `--types`, `verify` with execution and all worker commands are heavy runs. Follow the machine's rules for heavy runs.
 
 ## What Code-map rates

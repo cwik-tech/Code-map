@@ -9,6 +9,7 @@
 It reads a project's code and builds one web page that works offline. You don't need to understand the code to use it. That's the point: it's built for learning a codebase.
 
 Read [Python scanning](docs/python.md) for Python interpreters, imports, tests and limits.
+Read [Shell scanning](docs/shell.md) for sh, bash and zsh scripts and shell tests.
 
 Read [Electron security, entry points and platform code](docs/electron.md) for Electron checks.
 
@@ -65,7 +66,7 @@ For Electron projects, inspect [IPC contracts](docs/electron.md).
 - **Share one file.** The page is a single HTML file. You can keep it, email it or open it later.
 - **Let an assistant write the descriptions.** `code-map todo` lists the files without a description, ready to give to an assistant. The map marks a description as stale when the file's exports change.
 - **Give AI agents the same facts.** Use `code-map inspect` for compact JSON containing dependencies, cycles, shared-type candidates, declaration metrics, export usage, candidate tests and the test-quality summary. Refer to [AI-AGENT-USE.md](AI-AGENT-USE.md).
-- **Map TypeScript, JavaScript and Python projects.** TypeScript and JavaScript scans include Next.js-style aliases and `require(…)` imports. Refer to [Python scanning](docs/python.md) for Python imports and test discovery.
+- **Map TypeScript, JavaScript and Python projects, and their shell scripts.** TypeScript and JavaScript scans include Next.js-style aliases and `require(…)` imports. Refer to [Python scanning](docs/python.md) for Python imports and test discovery, and to [Shell scanning](docs/shell.md) for sh, bash and zsh scripts and their tests.
 
 Verification also reports [measured coverage information](docs/coverage.md): project totals, mapped counters, coverage loss and unexecuted exports.
 
@@ -141,6 +142,7 @@ Refer to [the status page](docs/status.md) for recorded verification results and
 The verification plan has 45 capabilities, C01 to C45. All 45 exist for TypeScript, JavaScript and React, and Electron has its own checks. [The status page](docs/status.md) gives the source files and the limits of each capability. Many capabilities add information to the `verify` report, but they do not change a check or a rating. Examples are build sizes, timings, harness runs, advisories, and mutation results under `static-baseline-v0`.
 
 Code-map reads TypeScript, JavaScript, JSX, TSX and JSON. It also reads Python: imports, definitions, complexity, import cycles, declared packages, entry points, orphaned modules, public API signatures, stubs, static call compatibility, pytest and unittest cases, failure exits, failure assertions, assertion helpers, Pydantic constraints and environment settings. Bound mypy and pyright reports provide Python type evidence. Ruff reports provide lint information only. It does not read React Native. Refer to [Python scanning](docs/python.md).
+It also reads sh, bash and zsh scripts, also launchers without an extension such as `bin/tool`: functions, complexity, failure exits, `source` and script-run dependencies, subcommand dispatch, the tools that each script runs, and the cases of bats, shunit2, bashunit, ShellSpec and ad hoc check-helper tests. Code-map runs no script. Refer to [Shell scanning](docs/shell.md).
 
 Limits:
 
@@ -330,7 +332,7 @@ What it shows:
 - **Tests to run:** every test file that imports a changed file, directly or through other files. **Copy paths** copies them, ready to paste after your test command.
 - **Gaps** (red outline): changed or affected files that no test reaches at all. This is a signal to investigate. Imports do not establish assertions.
 
-"Reaches" means a test imports the file through some chain of files. It is a good guide, not proof: it doesn't show that a test runs every function in it. TypeScript and JavaScript test files use `*.test.*` or `*.spec.*` names. Helper files in test folders pass imports along. Refer to [Python scanning](docs/python.md) for Python test names.
+"Reaches" means a test imports the file through some chain of files. It is a good guide, not proof: it doesn't show that a test runs every function in it. TypeScript and JavaScript test files use `*.test.*` or `*.spec.*` names. Helper files in test folders pass imports along. Refer to [Python scanning](docs/python.md) for Python test names and to [Shell scanning](docs/shell.md) for shell tests.
 
 ### Blast radius of the whole project
 
