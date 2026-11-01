@@ -1,7 +1,7 @@
 // Checks idempotent hook installation, repository boundaries and fail-open execution.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chmodSync, existsSync, readFileSync, rmSync, symlinkSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, symlinkSync, mkdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fixture, cli } from './codebase-index-fixtures.mjs';
@@ -110,6 +110,28 @@ test('AC11 a refresh during a running refresh marks one more refresh and starts 
   rmSync(lock); rmSync(pending);
   assert.equal(hook(f).status, 0);
   assert.equal(await settled(f), true);
+});
+
+test('AC11 the refresh worker never writes through a linked index folder or a linked marker', async (t) => {
+  const f = fixture(t);
+  assert.equal(f.run('hooks', '--worktree').status, 0);
+  const outside = join(f.home, 'outside');
+  mkdirSync(outside);
+  symlinkSync(outside, join(f.repo, '.code-map/index'));
+  assert.equal(hook(f).status, 0);
+  await new Promise((done) => setTimeout(done, 3000));
+  assert.deepEqual(readdirSync(outside), []);
+  rmSync(join(f.repo, '.code-map/index'));
+  mkdirSync(join(f.repo, '.code-map/index'));
+  const secret = join(f.home, 'secret.txt');
+  writeFileSync(secret, 'keep');
+  writeFileSync(join(f.repo, '.code-map/index/refresh.lock'), JSON.stringify({ pid: process.pid, started: Date.now() }));
+  symlinkSync(secret, join(f.repo, '.code-map/index/refresh.pending'));
+  symlinkSync(join(f.home, 'created-outside'), join(f.repo, '.code-map/index/.gitignore'));
+  assert.equal(hook(f).status, 0);
+  await new Promise((done) => setTimeout(done, 3000));
+  assert.equal(readFileSync(secret, 'utf8'), 'keep');
+  assert.equal(existsSync(join(f.home, 'created-outside')), false);
 });
 
 test('AC11 AGENTS text is byte-for-byte equal to the approved block and preserves both surrounding parts', () => {
