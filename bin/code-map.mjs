@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url';
+import { indexCli } from '../lib/codebase-index/cli.mjs';
 import { buildSbom } from '../lib/supply/sbom.mjs';
 import { reviewRun } from '../lib/model-review.mjs';
 import { keySummary } from '../lib/worker/signing.mjs';
@@ -35,6 +36,7 @@ import { chatWorkspace } from '../lib/snapshot.mjs';
 
 
 const spec = {
+  budget: { type: 'string' },
   'print-selection': { type: 'boolean', default: false },
   install: { type: 'string' }, 'npm-cache': { type: 'string' },
   run: { type: 'string' }, runs: { type: 'string' }, warmup: { type: 'string' },
@@ -79,6 +81,7 @@ try { parsed = parseArgs({ args, allowPositionals: true, options: spec }); } cat
 const { values: options, positionals } = parsed;
 const failure = positionals[0] === 'verify' ? 4 : 1;
 if (options.help) { process.stdout.write(help); process.exit(0); }
+if (positionals[0] === 'index') { await indexCli(positionals.slice(1), options); process.exit(process.exitCode ?? 0); }
 // A stored analysis names its own repository and reads its own configuration, so `inspect --analysis` also works outside
 // a repository, and it does not read the .code-map.json of the current folder.
 const storedOnly = positionals[0] === 'inspect' && options.analysis !== undefined;

@@ -1,11 +1,20 @@
 ---
 name: code-map
-description: Runs Code-map on JavaScript, TypeScript, React, Electron, Python and shell-script repositories for a structural check, a change verification or an impact review. Use after major work or a refactor, before a merge, when planning a multi-file change, when investigating missing consumer updates or when choosing tests for changed code. Skip isolated copy, formatting and documentation edits unless dependency analysis is requested.
+description: Runs Code-map on JavaScript, TypeScript, React, Electron, Python and shell-script repositories for code navigation, a structural check, a change verification or an impact review. Use for "where is X" questions, symbols, routes and IPC channels, after major work or a refactor, before a merge, when planning a multi-file change, when investigating missing consumer updates or when choosing tests for changed code. Skip isolated copy, formatting and documentation edits unless dependency analysis is requested.
 ---
 
 # Investigate change impact with Code-map
 
 Find work that a file-by-file review could miss: consumers to update, dependencies to inspect and existing tests to examine. Return a source-backed impact assessment, not a dump of the map.
+
+## Find code with the index
+
+At session start, read `code-map index brief --worktree` or `.code-map/index/brief.md` when a hook did not load it.
+Read the update time and run the check command in its header. Refresh a missing or stale index with `code-map index --worktree`.
+Use `index folder`, `index file`, `index symbol`, `index route` or `index channel` before broad searches.
+Read the code before changing it. UNKNOWN or "not found" requires a source search.
+Before ending a task, refresh the index unless a hook does this for you.
+Read [the index reference](references/index.md) for selectors, budgets, hooks and evidence limits.
 
 ## Which command to run
 

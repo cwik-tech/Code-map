@@ -7,11 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Add a codebase index with a brief, folder details, file and symbol lookups, Next.js route candidates, Electron IPC calls, content freshness checks and repository hooks. Refer to [the index reference](docs/codebase-index.md).
 - Read POSIX sh, bash and zsh scripts, also launchers without an extension, with a built-in parser that runs no script. Functions, complexity, failure exits, `source` and script-run dependencies, subcommand dispatch, tools and shell options join the analysis. Refer to [Shell scanning](docs/shell.md).
 - Find the cases of bats, shunit2, bashunit, ShellSpec and ad hoc check-helper shell tests, and link each case to the launcher functions that its action reaches. Shell test scripts are no longer listed as unreadable, unless they have syntax errors.
 
 ### Fixed
 
+- Read purpose comments before any first source statement and skip copyright and license notices.
 - Preserve absolute LCOV and Istanbul coverage paths from isolated workspaces after worker cleanup.
 - Reject capability trace results when the test process fails, is signaled or times out, even if its named case passed.
 - Return errors for malformed local-server requests, page rendering failures and workspace failures without terminating the server.

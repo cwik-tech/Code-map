@@ -8,6 +8,23 @@ The small, self-contained skill is in `skills/code-map/SKILL.md`. Copy the `skil
 
 ## Where it helps
 
+For code navigation, start with the codebase index:
+
+```sh
+code-map index --worktree
+code-map index brief --worktree
+code-map index check --worktree
+code-map index symbol analyzeProject --worktree
+```
+
+Read the update time and use the check command from the header before trusting a lookup.
+The brief also exists at `.code-map/index/brief.md`. Each checkout keeps its own ignored index.
+Use `index folder`, `index file`, `index symbol`, `index route` and `index channel` before broad source searches.
+The index helps you find code. Read the source before changing it. UNKNOWN and "not found" do not prove absence.
+Refresh the index before ending a task, unless a hook does this for you.
+Run `code-map index hooks --worktree` to install repository hooks and the shared `AGENTS.md` rules.
+Refer to [the codebase index](docs/codebase-index.md) for command details, optional budgets, freshness and hook boundaries.
+
 - **Before building:** inspect imports, possible importers and declaration-only exports; compare affected files with the assigned write set and required providers.
 - **Before review:** trace the actual change through its importers and related tests. Investigate affected areas omitted from the handoff.
 - **When coordinating:** check dependency and file overlap before assigning parallel work. Inspect the code to confirm that required providers are implemented.
