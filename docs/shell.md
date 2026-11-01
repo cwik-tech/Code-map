@@ -6,6 +6,8 @@ It never runs a script, a shell or a project command.
 
 Before this support, Code-map listed shell test scripts as "unreadable".
 That word meant missing language support, not a file permission problem.
+Now a shell test is unreadable only when it has syntax errors, because the scan can then miss some of its cases.
+For such a file, `code-map verify` gives no verdict about removed test cases.
 
 ## Which files are shell scripts
 

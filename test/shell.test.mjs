@@ -18,6 +18,9 @@ const launcher = [
   'HOME_DIR=${SELF:h:h}',
   'source "$HOME_DIR/lib/common.sh"',
   'source "${0:A:h}/missing.sh"',
+  '[[ -f ~/.toolrc ]] && source ~/.toolrc',
+  '[[ -f $HOME/.toolrc2 ]] && . "$HOME/.toolrc2"',
+  '/usr/bin/true',
   'die() { print -u2 -r -- "tool: $*"; exit 1 }',
   'cmd_setup() {',
   '  [[ -d $1 ]] || die "no folder"',
@@ -74,6 +77,7 @@ function repository(t) {
     'test/common_test.sh': '#!/bin/bash\n. "$(dirname "$0")/../lib/common.sh"\ntestLog() { assertEquals "a" "$(log a)"; }\n. shunit2\n',
     'spec/tool_spec.sh': 'Describe "tool"\n  It "prints the usage"\n    When run script bin/tool help\n    The output should include "usage"\n  End\n  xIt "is parked"\n  End\nEnd\n',
     'test/fixtures/sample.sh': '#!/bin/sh\necho fixture\n',
+    'test/smoke.sh': '#!/bin/sh\n"$(dirname "$0")/../scripts/lint" README || exit 1\n[ -f out ] || { echo "no output"; exit 2; }\necho done\n',
   });
   chmodSync(join(root, 'bin/tool'), 0o755);
   return root;
@@ -97,6 +101,8 @@ test('shell sources become mapped files with functions, complexity, failure exit
   assert.deepEqual(tool.declarations.find((item) => item.name === 'cmd_lint').failureExits.map((exit) => exit.kind), ['return']);
   const edge = (target, mode) => tool.imports.find((item) => item.target === target && item.mode === mode);
   assert.deepEqual(edge('lib/common.sh', 'source').valueNames, ['log']);
+  // Paths outside the repository (home folder, absolute commands) are no edges. Only the missing repository file stays unresolved.
+  assert.deepEqual(tool.imports.filter((item) => !item.target).map((item) => item.specifier), ['bin/missing.sh']);
   assert.equal(edge('scripts/lint', 'exec').kind, 'value');
   assert.equal(edge('scripts/report.mjs', 'exec').kind, 'side-effect');
   const shell = facts.files.find((file) => file.path === 'bin/tool').shell;
@@ -105,13 +111,13 @@ test('shell sources become mapped files with functions, complexity, failure exit
   // The code that a script runs is a started path, so its export is an entry point and not an unreferenced export.
   assert.ok(data.startedPaths.entries.some((entry) => entry.path === 'scripts/report.mjs' && entry.reason === 'path-start:shell'));
   assert.equal(data.analysis.shell.state, 'KNOWN');
-  assert.deepEqual(data.analysis.shell.dialects, { bash: 2, bats: 1, sh: 2, zsh: 3 });
+  assert.deepEqual(data.analysis.shell.dialects, { bash: 2, bats: 1, sh: 3, zsh: 3 });
   const findings = deriveFindings(data.analysis);
   assert.ok(findings.some((item) => item.ruleId === 'IMPORT-UNRESOLVED' && item.location.path === 'bin/tool' && item.facts.specifier === 'bin/missing.sh'));
   assert.ok(!findings.some((item) => item.ruleId.startsWith('EXPORT-') && item.location.path === 'scripts/report.mjs'));
   assert.ok(!findings.some((item) => item.ruleId === 'IMPORT-NAME-MISSING'));
   const row = data.analysis.completeness.find((item) => item.stack === 'Shell');
-  assert.deepEqual([row.discovered, row.parsed, row.malformed], [9, 8, 0]);
+  assert.deepEqual([row.discovered, row.parsed, row.malformed], [10, 9, 0]);
   assert.deepEqual(data.unreadableTests, []);
   // Nothing ran: the setup command of the launcher would have written this file.
   assert.equal(existsSync(join(root, 'ran-marker')), false);
@@ -133,7 +139,8 @@ test('ad hoc check helpers give cases that link to the launcher functions that t
   // A check that joins its name and its condition into one argument has no condition.
   assert.ok(deriveFindings(data.analysis).some((item) => item.ruleId === 'TEST-NO-ASSERTIONS' && item.location.path === 'test/tool.sh' && item.location.line === 16));
   const kinds = Object.fromEntries(tests.testFiles.map((file) => [file.path, [file.kind, file.framework]]));
-  assert.deepEqual(kinds, { 'spec/tool_spec.sh': ['tests', 'shellspec'], 'test/common_test.sh': ['tests', 'shunit2'], 'test/fake-tool': ['helper', 'shell'], 'test/lint.bats': ['tests', 'bats'], 'test/tool.sh': ['tests', 'shell'] });
+  assert.deepEqual(kinds, { 'spec/tool_spec.sh': ['tests', 'shellspec'], 'test/common_test.sh': ['tests', 'shunit2'], 'test/fake-tool': ['helper', 'shell'], 'test/lint.bats': ['tests', 'bats'],
+    'test/smoke.sh': ['tests', 'shell script'], 'test/tool.sh': ['tests', 'shell'] });
   const toolFile = tests.testFiles.find((file) => file.path === 'test/tool.sh');
   assert.deepEqual([toolFile.inferred, toolFile.effects], ['integration', ['process']]);
   const edges = data.testFiles.find((file) => file.path === 'test/tool.sh').edges;
@@ -147,6 +154,8 @@ test('bats, shunit2 and ShellSpec cases have their status, assertions and refere
   assert.deepEqual(of('test/lint.bats'), [['lint accepts a file', 'active', 1, 0], ['lint rejects a missing file', 'active', 1, 1], ['later', 'skipped', 0, 0]]);
   assert.deepEqual(of('test/common_test.sh'), [['testLog', 'active', 1, 0]]);
   assert.deepEqual(of('spec/tool_spec.sh'), [['prints the usage', 'active', 1, 0], ['is parked', 'skipped', 0, 0]]);
+  // A one-scenario script is one case, and each conditional failure exit is one of its assertions.
+  assert.deepEqual(of('test/smoke.sh'), [['smoke', 'active', 2, 0]]);
   const log = data.analysis.tests.units.find((item) => item.key === 'lib/common.sh#log');
   assert.ok(log.direct.some((id) => data.analysis.tests.cases[id].path === 'test/common_test.sh'));
   const lint = data.analysis.tests.units.find((item) => item.key === 'scripts/lint#(script)');
@@ -172,4 +181,11 @@ test('a committed snapshot reads extensionless scripts from Git, not from the wo
   assert.ok(facts.files.some((file) => file.path === 'bin/tool' && file.language === 'shell'));
   execFileSync('git', ['-C', root, 'commit', '-qam', 'node tool'], { env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@l', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@l' } });
   assert.ok(!collect(root, defaults, { ref: 'HEAD' }).files.some((file) => file.path === 'bin/tool'));
+});
+
+test('a shell test with syntax errors stays unreadable, so verify gives no verdict about its removed cases', (t) => {
+  const root = fixture(t, { 'bin/tool': '#!/bin/sh\necho tool\n', 'test/broken.sh': '#!/bin/sh\nif true; then\n  echo open\n', 'test/fine.sh': '#!/bin/sh\n./bin/tool || exit 1\n' });
+  const { data } = analyze(root);
+  assert.deepEqual(data.unreadableTests, ['test/broken.sh']);
+  assert.ok(data.analysis.syntaxErrors.some((item) => item.path === 'test/broken.sh' && item.test));
 });

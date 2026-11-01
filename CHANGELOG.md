@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Read POSIX sh, bash and zsh scripts, also launchers without an extension, with a built-in parser that runs no script. Functions, complexity, failure exits, `source` and script-run dependencies, subcommand dispatch, tools and shell options join the analysis. Refer to [Shell scanning](docs/shell.md).
-- Find the cases of bats, shunit2, bashunit, ShellSpec and ad hoc check-helper shell tests, and link each case to the launcher functions that its action reaches. Shell test scripts are no longer listed as unreadable.
+- Find the cases of bats, shunit2, bashunit, ShellSpec and ad hoc check-helper shell tests, and link each case to the launcher functions that its action reaches. Shell test scripts are no longer listed as unreadable, unless they have syntax errors.
 
 ### Fixed
 
