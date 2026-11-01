@@ -1,7 +1,7 @@
 // Checks idempotent hook installation, repository boundaries and fail-open execution.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chmodSync, existsSync, readFileSync, symlinkSync, mkdirSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, symlinkSync, mkdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fixture, cli } from './codebase-index-fixtures.mjs';
@@ -57,16 +57,59 @@ test('AC11 a timed-out hook kills its process and returns one reason with exit z
   assert.equal(result.stdout, 'code-map index hook: time limit exceeded\n');
 });
 
-test('AC11 a session-start hook builds a missing index before it prints the brief', (t) => {
+/** Runs the installed hook runner with the test CLI first on PATH. */
+function hook(f, ...words) {
+  if (!existsSync(join(f.home, 'bin/code-map'))) { mkdirSync(join(f.home, 'bin'), { recursive: true }); symlinkSync(cli, join(f.home, 'bin/code-map')); }
+  return spawnSync(process.execPath, [join(f.repo, '.code-map/index-hook.mjs'), 'code-map', 'index', ...words, '--worktree', '--store', f.store],
+    { cwd: f.repo, encoding: 'utf8', timeout: 10000, env: { ...process.env, PATH: `${join(f.home, 'bin')}${delimiter}${process.env.PATH}` } });
+}
+
+/** Waits until the background worker has released its lock and the index is current, so the test folder can be removed. */
+async function settled(f, limitMs = 120000) {
+  const lock = join(f.repo, '.code-map/index/refresh.lock'), end = Date.now() + limitMs;
+  while (Date.now() < end) {
+    if (!existsSync(lock) && f.run('check', '--worktree').status === 0) return true;
+    await new Promise((done) => setTimeout(done, 250));
+  }
+  return false;
+}
+
+test('AC11 a session-start hook starts a background build for a missing index and returns at once', async (t) => {
   const f = fixture(t);
   assert.equal(f.run('hooks', '--worktree').status, 0);
-  mkdirSync(join(f.home, 'bin'));
-  symlinkSync(cli, join(f.home, 'bin/code-map'));
-  const result = spawnSync(process.execPath, [join(f.repo, '.code-map/index-hook.mjs'), 'code-map', 'index', 'brief', '--worktree', '--store', f.store],
-    { cwd: f.repo, encoding: 'utf8', timeout: 10000, env: { ...process.env, PATH: `${join(f.home, 'bin')}${delimiter}${process.env.PATH}` } });
+  const result = hook(f, 'brief');
   assert.equal(result.status, 0);
-  assert.match(result.stdout, /^Code-map index, brief/);
-  assert.equal(f.run('check', '--worktree').status, 0);
+  assert.match(result.stdout, /^code-map index hook: the index is missing or damaged; a background refresh started/);
+  assert.equal(await settled(f), true);
+  assert.match(hook(f, 'brief').stdout, /^Code-map index, brief/);
+});
+
+test('AC11 a refresh hook returns at once and its worker leaves a current index and no lock', async (t) => {
+  const f = fixture(t);
+  assert.equal(f.run('hooks', '--worktree').status, 0);
+  const started = Date.now(), result = hook(f);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, '');
+  assert.ok(Date.now() - started < 5000, 'the hook must not wait for the refresh');
+  assert.equal(await settled(f), true);
+  assert.equal(existsSync(join(f.repo, '.code-map/index/refresh.pending')), false);
+  assert.doesNotMatch(f.git('status', '--short', '--untracked-files=all'), /\.code-map\/index\//);
+});
+
+test('AC11 a refresh during a running refresh marks one more refresh and starts no second worker', async (t) => {
+  const f = fixture(t);
+  assert.equal(f.run('hooks', '--worktree').status, 0);
+  const lock = join(f.repo, '.code-map/index/refresh.lock');
+  mkdirSync(join(f.repo, '.code-map/index'), { recursive: true });
+  writeFileSync(lock, JSON.stringify({ pid: process.pid, started: Date.now() }));
+  assert.equal(hook(f).status, 0);
+  const pending = join(f.repo, '.code-map/index/refresh.pending'), end = Date.now() + 10000;
+  while (!existsSync(pending) && Date.now() < end) await new Promise((done) => setTimeout(done, 100));
+  assert.equal(existsSync(pending), true);
+  assert.deepEqual(JSON.parse(readFileSync(lock, 'utf8')).pid, process.pid);
+  rmSync(lock); rmSync(pending);
+  assert.equal(hook(f).status, 0);
+  assert.equal(await settled(f), true);
 });
 
 test('AC11 AGENTS text is byte-for-byte equal to the approved block and preserves both surrounding parts', () => {

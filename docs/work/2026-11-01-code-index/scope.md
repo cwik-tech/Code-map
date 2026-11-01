@@ -133,6 +133,10 @@ Third round:
 17. **Harness.** Tomasz's agent harness creates or updates the `AGENTS.md` block of section 2.3 in each repository where the harness runs. The harness team was informed on 2026-11-01.
 18. **Implementation.** Codex implements phase 1 in the Code-map repository.
 
+Fourth round, after the first measurement:
+
+19. **Electron reference (D6).** Tomasz's Electron companion app is the Electron reference repository. Section 9.6 gives the first measurement. The Next.js reference is still to be named.
+
 ## 4. Scope by phase
 
 ### 4.1 What Code-map already has
@@ -500,6 +504,42 @@ The chat estimated token savings of 50 to 80 percent on "find where X is" tasks 
 8. Set the default budgets, the minimum budget, the hook time limit and the size and time limits of section 13 from these numbers.
 9. **Proposal, optional:** run the same 10 "find where X is" tasks and 5 "change the logic" tasks with and without the index. Compare the tokens.
 
+### 9.6 First measurement on the Electron reference app (2026-11-01)
+
+The app has a React renderer, 243 source files, 317 test files, 26 Python files, 16 folders, 1,751 exports and 127 IPC channels. The runs used a private clone, so the app's own repository stayed unchanged. The token numbers are estimates (bytes divided by 4). No real tokenizer was used. "Before" is the merged phase 1 code (commit `e09a914`). "After" includes the fixes that this measurement caused.
+
+| Output | Before | After |
+| --- | --- | --- |
+| Brief | 3,117 bytes | 2,948 bytes |
+| Folder detail, median of 16 | 3,784 bytes | 3,310 bytes |
+| Folder detail `electron` (81 files) | 38,224 bytes | 33,712 bytes |
+| All 16 folder details | 113,758 bytes | 99,946 bytes |
+| `index file src/types.ts` (105 exports, 87 importers) | 32,385 bytes | 24,633 bytes |
+| `index file electron/main.ts` | 4,316 bytes | 3,496 bytes |
+| `index symbol cn` | 1,289 bytes | 1,183 bytes |
+| `index channel brain:ask-stream` | 647 bytes | 648 bytes |
+
+| Step | Time |
+| --- | --- |
+| First build with an empty store | 43 s |
+| `index check` | 0.7 s |
+| Refresh without a change | 0.7 to 3 s |
+| Refresh after a one-line edit | 5 to 19.5 s, depending on the load of the computer |
+| End-of-task hook, after the fixes | 0.07 s (the refresh runs in the background) |
+| Session-start hook without an index, after the fixes | 0.35 s (the first build runs in the background) |
+| Commit with the pre-commit hook, after the fixes | 0.14 s |
+
+The fixes that this measurement caused:
+
+1. The folder detail and the file lookup printed JSON. They now print text lines. This change saved only 12 to 24 percent, because the size comes from the export names and the signatures, not from JSON syntax.
+2. The brief showed 20 files that only tests start as entry points, and it did not show the renderer start file. It now ranks the Electron main and preload files, then the module scripts of HTML pages, then package scripts, and it leaves out files that only tests start.
+3. The brief's folder table was not valid Markdown, and its Purpose column said "no purpose" in every row.
+4. `index check` showed UTC time, and the brief showed local time.
+5. The end-of-task hook made the agent wait for the refresh, and the session-start hook timed out on a missing index.
+6. A doc comment on the first export of a file became the purpose of the file. In this app, 7 files had such a wrong purpose.
+
+The folder detail of a large folder and the file lookup of a file with many exports stay large, because no budget applies by default (decision 7).
+
 ## 10. Out of scope
 
 - A purpose for each file written by a language model. Tomasz can decide otherwise later. The pipeline stays free of model calls.
@@ -608,7 +648,7 @@ Tomasz asked whether a separate rule must require a description of every file or
 
 ### D6. Which repositories does the measurement use?
 
-**Decision (2026-11-01):** as recommended (decision 11). Tomasz names the two repositories when the measurement starts.
+**Decision (2026-11-01):** as recommended (decision 11). The Electron reference is Tomasz's Electron companion app (decision 19). Tomasz names the Next.js reference later.
 
 - **Purpose:** the measurement shows that the index works on real Next.js and Electron code, sets the size and time limits of section 13, and shows how many tokens the index saves.
 - **Recommended:** the Electron app that the Electron design examined (`docs/work/2026-10-24-electron/design.md:28`), and one active Next.js App Router app with at least 300 source files.

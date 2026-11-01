@@ -12,7 +12,7 @@ test('AC13 AC15 mixed repositories list Python lines and importers with an inter
   const folder = JSON.parse(f.run('folder', 'service', '--json').stdout);
   assert.equal(folder.items.find((item) => item.path === 'service/a.py').lines, 2);
   assert.equal(folder.items.find((item) => item.path === 'service/a.py').importers, 1);
-  assert.match(f.run('file', 'service/a.py').stdout, /language: python/);
+  assert.match(f.run('file', 'service/a.py').stdout, /^service\/a\.py \(python, /m);
 });
 
 test('AC13 no interpreter leaves an explicit Python gap and usable TypeScript lookups', (t) => {

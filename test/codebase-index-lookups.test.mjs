@@ -19,7 +19,7 @@ test('AC4 AC9 symbols include aliases, defaults, duplicates, nested locals and s
   assert.ok(alias.items[0].sourceUsers.includes('src/user.ts'));
   assert.ok(JSON.parse(f.run('symbol', 'named', '--json').stdout).items.length >= 2);
   assert.match(f.run('symbol', 'default').stdout, /src\/base.ts/);
-  assert.match(f.run('symbol', 'local').stdout, /exported: false/);
+  assert.match(f.run('symbol', 'local').stdout, /^local: local function, src\/base\.ts:4/m);
   assert.match(f.run('symbol', 'Local.method').stdout, /Local.method/);
   assert.match(f.run('symbol', 'absent').stdout, /not found.*UNKNOWN/);
   const external = JSON.parse(f.run('symbol', 'imported', '--json').stdout).items[0];

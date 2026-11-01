@@ -51,8 +51,9 @@ Python files appear when an interpreter is available. Python docstrings, public-
 Run `code-map index hooks --worktree` in the target repository.
 The installer merges Claude and Codex hooks and updates only its marked `AGENTS.md` block.
 Trust the project hook definitions in Codex before use.
-A session-start hook loads the brief and first refreshes a missing index. A Stop hook refreshes the index.
+A session-start hook loads the brief. For a missing index, it starts a background build and prints one line, so read `.code-map/index/brief.md` later.
+A Stop hook and the Git pre-commit hook start the refresh in the background and return at once. No agent and no commit waits for a refresh.
 Git gets a pre-commit hook only when none exists. Otherwise, the installer prints the line to add.
 External settings and hook folders are never edited. The installer prints their entries instead.
-Each runner has a provisional 30-second timeout. Errors and timeouts print one reason and exit zero.
+The brief has a provisional 30-second timeout. Errors and timeouts print one reason and exit zero.
 Without a writable store, agents continue without an index and use source searches.

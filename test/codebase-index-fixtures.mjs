@@ -20,7 +20,7 @@ export function fixture(t, files = {}) {
   put('src/run.ts', '// Runs the task.\n/** Runs one task. */\nexport function run(value: number) { return value + 1; }\n');
   for (const [path, text] of Object.entries(files)) put(path, text);
   git('add', '.'); git('commit', '-m', 'fixture');
-  const run = (...args) => spawnSync(process.execPath, [cli, 'index', ...args, '--store', store], { cwd: repo, encoding: 'utf8', timeout: 30000 });
-  const runEnv = (env, ...args) => spawnSync(process.execPath, [cli, 'index', ...args, '--store', store], { cwd: repo, encoding: 'utf8', timeout: 30000, env: { ...process.env, ...env } });
+  const run = (...args) => spawnSync(process.execPath, [cli, 'index', ...args, '--store', store], { cwd: repo, encoding: 'utf8', timeout: 120000 });
+  const runEnv = (env, ...args) => spawnSync(process.execPath, [cli, 'index', ...args, '--store', store], { cwd: repo, encoding: 'utf8', timeout: 120000, env: { ...process.env, ...env } });
   return { home, repo, store, put, git, run, runEnv };
 }

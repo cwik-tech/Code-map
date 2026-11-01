@@ -22,7 +22,7 @@ test('AC7 AC8 AC16 refresh publishes a readable brief and independent file facts
   const file = f.run('file', 'src/run.ts', '--json');
   assert.equal(file.status, 0, file.stderr);
   const output = JSON.parse(file.stdout);
-  assert.equal(output.items[0].purpose, 'Runs the task. Runs one task.');
+  assert.equal(output.items[0].purpose, 'Runs the task.');
   assert.equal(output.items[0].bytes, Buffer.byteLength(readFileSync(join(f.repo, 'src/run.ts'))));
   assert.equal(output.items[0].exports[0].name, 'run');
   assert.match(output.items[0].exports[0].signature, /value: number/);
@@ -103,14 +103,14 @@ test('AC8 AC16 copied facts equal stored analysis and derived facts equal source
   assert.equal(index.files.find((item) => item.path === 'src/old.ts').purpose, 'Describes the old file.');
   assert.equal(index.files.find((item) => item.path === 'src/stale.ts').purpose, 'no purpose');
   assert.match(f.run('brief').stdout, /Database models: Item/);
-  assert.match(f.run('file', 'src/old.ts').stdout, /undocumentedExports:.*old/);
+  assert.match(f.run('file', 'src/old.ts').stdout, /^ {2}old, .*, no doc: /m);
   assert.match(f.run('file', 'package.json').stdout, /build.*test/);
   assert.match(f.run('file', 'prisma/schema.prisma').stdout, /Item/);
   f.put('docs/code-map/descriptions.json', JSON.stringify({ files: { 'src/old.ts': 'Revises the old purpose.', 'src/run.ts': 'A lower-priority description.' } }));
   assert.equal(f.run('--worktree').status, 0);
   const refreshed = readIndex(f.repo);
   assert.equal(refreshed.files.find((item) => item.path === 'src/old.ts').purpose, 'Revises the old purpose.');
-  assert.equal(refreshed.files.find((item) => item.path === 'src/run.ts').purpose, 'Runs the task. Runs one task.');
+  assert.equal(refreshed.files.find((item) => item.path === 'src/run.ts').purpose, 'Runs the task.');
 });
 
 test('AC3 a file with thirty short exports fits the provisional file limit', (t) => {

@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Read purpose comments before any first source statement and skip copyright and license notices.
+- A doc comment directly on the first declaration documents that declaration, so it is no longer part of the file purpose.
+- Codebase index: the folder detail and the file lookup print compact text lines instead of JSON, and the brief has one valid Markdown folder table without an empty Purpose column.
+- Codebase index: the brief lists the Electron main and preload files and the module scripts of HTML pages first, and leaves out files that only tests start.
+- Codebase index: the end-of-task and pre-commit hooks refresh in a background worker, and the session-start hook no longer times out on a missing index.
+- Codebase index: `index check` shows the same local time as the brief.
 - Preserve absolute LCOV and Istanbul coverage paths from isolated workspaces after worker cleanup.
 - Reject capability trace results when the test process fails, is signaled or times out, even if its named case passed.
 - Return errors for malformed local-server requests, page rendering failures and workspace failures without terminating the server.

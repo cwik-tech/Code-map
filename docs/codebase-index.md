@@ -42,8 +42,14 @@ That command retains the refresh selector and explicit store selection, includin
 
 No budget applies by default. File, folder and lookup outputs keep every record.
 The brief bounds its entry, hub, largest-file, route, channel, script and model lists, and reports omitted counts.
-Its folder table uses total lines and the largest individual file as separate columns.
-Entry points appear once per path. Folder details omit signatures and mark entry points, orphans and Next.js classification.
+Its folder table is one Markdown table with total lines and the largest individual file as separate columns.
+The table has a Purpose column only when at least one folder has a purpose in the descriptions file.
+Entry points appear once per path, best reason first: the Electron main file, Electron preload files, the module scripts of HTML pages such as `index.html`, package scripts, then other starts.
+A file that only a test starts is not an entry point.
+Folder details give one line for each file, with its export names on a second line, and omit signatures.
+They mark entry points, orphans, files without a purpose and Next.js classification.
+The file lookup gives one line for each export, with "no doc" for an export without a doc comment.
+Text output contains no JSON. Use `--json` for structured records.
 
 The provisional estimate is UTF-8 bytes divided by four, rounded up.
 Budgets include the header, JSON syntax and continuation command.
@@ -116,8 +122,11 @@ An unchanged refresh reuses the current generation without parsing files again.
 ## Hooks
 
 The installer preserves existing Claude and Codex settings and appends missing `SessionStart` and `Stop` entries.
-The session-start runner loads `code-map index brief --worktree`. It refreshes a missing index before retrying the brief.
-The Stop runner executes `code-map index --worktree`.
+The session-start runner loads `code-map index brief --worktree`.
+When the index is missing or damaged, it starts a background refresh and prints one line about it, so the session does not wait for the first build.
+The Stop runner and the Git pre-commit hook start `code-map index --worktree` in a detached background worker and return at once.
+The worker holds `.code-map/index/refresh.lock`. A refresh request during a running refresh writes `refresh.pending`, and the worker then refreshes again, up to three times.
+A lock whose process has ended, or that is older than the refresh time limit, is replaced.
 The installer also creates or replaces only the marked codebase-index block in `AGENTS.md`.
 The annotation rules require a source header and a doc comment for each exported declaration.
 Agents without hooks use the same start and end steps from `AGENTS.md`.
@@ -131,7 +140,8 @@ For an existing pre-commit hook, the installer prints an extra command and prese
 For an external hooks folder or external settings symlink, the installer prints entries without writing outside the repository.
 No user-level Codex or Claude file is edited.
 
-The standalone Node runner has a provisional 30-second timeout and a 1 MiB stdout limit.
+The standalone Node runner gives the brief a provisional 30-second timeout and a 1 MiB stdout limit.
+A background refresh has a 10-minute time limit.
 Failure, missing tools, timeout and unavailable stores produce one reason and exit zero.
 The Git wrapper also exits zero if Node is unavailable. No installed Code-map hook blocks a commit or session.
 
