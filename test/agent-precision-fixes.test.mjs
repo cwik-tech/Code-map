@@ -344,3 +344,54 @@ test('index file renders test, helper, and template files; check skips helpers a
     assert.match(pySym.stdout, /Signature: def format_item\(name: str, count: int = \.\.\.\) -> str/);
   }
 });
+
+test('imported test wrappers and .extend fixtures are recognized, and createRequire or guarded dynamic loads suppress false PACKAGE-UNDECLARED', (t) => {
+  const { repo, store } = makeRepo(t, {
+    'package.json': JSON.stringify({ name: 'wrappers-and-guards', type: 'module' }),
+    'src/math.ts': 'export const add = (a: number, b: number) => a + b;\n',
+    'src/loader.ts': [
+      "import { createRequire } from 'node:module';",
+      "const require = createRequire(import.meta.url);",
+      "export function loadOptional() {",
+      "  try { return require('xstate'); } catch { return null; }",
+      "}",
+      '',
+    ].join('\n'),
+    'src/unguarded.cjs': "module.exports = () => require('undeclared-pkg');\n",
+    'src/preload.cjs': "if (process.versions.electron) { const { app } = require('electron'); module.exports = app; }\n",
+    'test/fixtures.mjs': [
+      "import { test } from 'node:test';",
+      'const enabled = process.env.FLAG === "1";',
+      "export const featureTest = (name, fn) => test(name, { skip: enabled ? false : 'off' }, fn);",
+      "export const uiTest = test.extend({});",
+      '',
+    ].join('\n'),
+    'test/feature.test.mjs': [
+      "import assert from 'node:assert/strict';",
+      "import { add } from '../src/math.ts';",
+      "import { featureTest, uiTest } from './fixtures.mjs';",
+      "featureTest('adds numbers', () => { assert.equal(add(1, 2), 3); });",
+      "uiTest('extended case', () => { assert.equal(add(2, 2), 4); });",
+      '',
+    ].join('\n'),
+  });
+  const summaryRes = spawnSync(process.execPath, [cli, 'inspect', '--summary', '--worktree', '--store', store, '--json'], { cwd: repo, encoding: 'utf8' });
+  assert.equal(summaryRes.status, 0, summaryRes.stderr);
+  const summary = JSON.parse(summaryRes.stdout);
+  const byRule = Object.fromEntries((summary.findings.byRule ?? []).map((item) => [item.ruleId, item.count]));
+  assert.equal(byRule['TEST-UNRECOGNIZED-FILE'] ?? 0, 0);
+  const pkgFindings = spawnSync(process.execPath, [cli, 'inspect', '--analysis', summary.analysis.id, '--findings', '--rule', 'PACKAGE-UNDECLARED', '--store', store, '--json'], { cwd: repo, encoding: 'utf8' });
+  assert.equal(pkgFindings.status, 0, pkgFindings.stderr);
+  const parsedPkg = JSON.parse(pkgFindings.stdout);
+  const undeclared = (parsedPkg.page?.items ?? []).map((item) => [item.location.path, item.location.symbol]);
+  assert.deepEqual(undeclared, [['src/unguarded.cjs', 'undeclared-pkg']]);
+
+  const facts = collect(repo, { ...defaults, out: 'docs/code-map/code-map.html' }, { worktree: true });
+  const featureScan = facts.testFacts.find((item) => item.path === 'test/feature.test.mjs').testScan;
+  assert.equal(featureScan.cases.length, 2);
+  assert.equal(featureScan.cases[0].status, 'conditional');
+  assert.equal(featureScan.cases[0].assertions, 1);
+  assert.deepEqual(featureScan.cases[0].references, ['src/math.ts#add']);
+  assert.equal(featureScan.cases[1].status, 'active');
+  assert.equal(featureScan.framework, 'node:test');
+});

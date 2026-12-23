@@ -2,6 +2,15 @@
 
 Use these when collecting a report or extracting evidence. Check `code-map --help` first: commands below describe the existing inspection interface, not the verification roadmap. Run from the assigned checkout. Substitute real mapped source paths and a task-specific temporary output path.
 
+## Fast delta check: code-map check
+
+```sh
+code-map check --worktree
+code-map check --base main --worktree --json
+```
+
+Use `code-map check` as the default fast check after edits. When `--base` is omitted, it auto-selects `HEAD` for a dirty working tree or the merge-base with the default branch. It surfaces only high-confidence new issues, likely call-site breaks, and runnable affected tests while omitting non-runnable test helpers and existing or heuristic leads. Use `code-map inspect --summary` below for deeper or whole-repository structural audits.
+
 ## Default: summary first
 
 ```sh

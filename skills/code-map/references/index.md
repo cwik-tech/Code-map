@@ -12,10 +12,12 @@
 | What does this folder hold? | `code-map index folder lib --worktree` |
 | What imports, signatures and tests does a file have? | `code-map index file lib/analyze.mjs --worktree` |
 | Where is a name declared, and which files import it? | `code-map index symbol analyzeFile --worktree` |
+| Where is a symbol called or referenced statically? | `code-map index callers analyzeFile --worktree` |
 | Which static Next.js files match a URL? | `code-map index route /settings --worktree` |
-| Which Electron calls use a channel? | `code-map index channel open-file --worktree` |
+| Which Electron IPC or Tauri commands use a channel? | `code-map index channel open-file --worktree` |
 
 Without a lookup value, `index route` lists route candidates and `index channel` lists channels.
+`index file` shows source files, Rust files (navigation-only), tests, test helpers, and scaffold templates.
 Symbols use exact, case-sensitive names. `default` finds a default export. Qualified local names include `Class.method`.
 Re-exports show their declaring file. Consumers are importer files, not observed calls.
 Local declarations have line ranges, without signatures or consumer claims.
@@ -41,17 +43,19 @@ A commit alone does not invalidate structural contents. History facts retain the
 Code-map keeps content hashes for inputs, including tests, descriptions, routes, configuration and schemas.
 Coverage, test intent labels and type-check evidence do not determine index freshness.
 
-UNKNOWN and "not found" require a source search. Static routes do not apply rewrites, redirects or middleware.
+UNKNOWN and "not found" state the indexed languages and file counts, and require a source search. Static routes do not apply rewrites, redirects or middleware.
 Pages Router modules stay "not classified". Files outside the mapped roots stay "not analyzed".
 IPC process labels include main, preload, shared, unknown and "page, process not proven".
-Python files appear when an interpreter is available. Python docstrings, public-name lookup and routes belong to phase 2.
+Python (`def`/`class` signatures) and shell functions appear in `index symbol` and `index callers` when indexed.
+Rust crates, items, and `#[tauri::command]` handlers paired with `invoke(...)` appear for navigation only and emit zero lint findings.
 
 ## Install hooks
 
 Run `code-map index hooks --worktree` in the target repository.
 The installer merges Claude and Codex hooks and updates only its marked `AGENTS.md` block.
 Trust the project hook definitions in Codex before use.
-A session-start hook loads the brief. For a missing index, it starts a background build and prints one line, so read `.code-map/index/brief.md` later.
+The index lives outside the repository under `~/.cache/code-map/indexes/<worktree-hash>/` (or `$CODE_MAP_STORE` / `--store`), writing zero files into the checkout.
+A session-start hook loads the brief. For a missing index, it starts a background build and prints one line, so run `code-map index brief --worktree` later.
 A Stop hook and the Git pre-commit hook start the refresh in the background and return at once. No agent and no commit waits for a refresh.
 Git gets a pre-commit hook only when none exists. Otherwise, the installer prints the line to add.
 External settings and hook folders are never edited. The installer prints their entries instead.
