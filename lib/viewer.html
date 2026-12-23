@@ -419,11 +419,13 @@ const analysisFiles = new Map(ANALYSIS.files.map(file => [file.path, file]));
 /* ---------- model ---------- */
 const byPath = new Map(DATA.files.map((f) => [f.path, f]));
 const nodes = new Map();
-/** The deepest folder that holds every source file (for example "src"); its subfolders are the modules. */
+/** Source roots define the overview; auxiliary languages must not move application modules up a level. */
 const BASE = (() => {
   let prefix = null;
-  for (const f of DATA.files) {
-    const dirs = f.path.split('/').slice(0, -1);
+  const paths = DATA.roots?.length ? DATA.roots.map((path) => path === '.' ? '' : path.replace(/\/+$/, ''))
+    : DATA.files.map((f) => f.path.split('/').slice(0, -1).join('/'));
+  for (const path of paths) {
+    const dirs = path ? path.split('/') : [];
     if (prefix === null) { prefix = dirs; continue; }
     let i = 0; while (i < prefix.length && i < dirs.length && prefix[i] === dirs[i]) i++;
     prefix = prefix.slice(0, i);
@@ -431,6 +433,7 @@ const BASE = (() => {
   return (prefix || []).join('/');
 })();
 const root = makeNode(BASE, BASE || DATA.project, 'root', null);
+let otherCode = null;
 
 function makeNode(id, name, kind, parent) {
   const node = { id, name, kind, parent, children: [], file: null, decl: null, module: null };
@@ -440,6 +443,13 @@ function makeNode(id, name, kind, parent) {
 }
 function ensureFolder(path) {
   if (nodes.has(path)) return nodes.get(path);
+  if (!path && BASE) {
+    if (otherCode) return otherCode;
+    // A trailing slash cannot be a source-file ID; keep real paths on every auxiliary descendant.
+    otherCode = makeNode(BASE + '/', 'Other code', 'folder', root);
+    otherCode.module = null;
+    return otherCode;
+  }
   const cut = path.lastIndexOf('/');
   const parent = ensureFolder(cut < 0 ? '' : path.slice(0, cut));
   return makeNode(path, path.slice(cut + 1), parent.kind === 'root' ? 'module' : 'folder', parent);
@@ -464,7 +474,7 @@ function addDeclarations(parent, list, prefix) {
   }
 }
 DATA.files.forEach((f) => addFile(f.path));
-DATA.history.files.forEach((p) => (!BASE || p.startsWith(BASE + '/')) && addFile(p));
+DATA.history.files.forEach((p) => addFile(p));
 function linesUnder(node) { return node.kind === 'file' ? (node.file ? node.file.lines : 0) : node.children.reduce((s, c) => s + linesUnder(c), 0); }
 sortTree(root);
 function sortTree(node) {
@@ -522,7 +532,7 @@ function roleOf(path) {
   const i = fanIn(path) >= COUPLING.inHigh, o = fanOut(path) >= COUPLING.outHigh;
   return i && o ? 'hub' : i ? 'foundation' : o ? 'top' : 'leaf';
 }
-function moduleOfPath(path) { const rest = BASE ? path.slice(BASE.length + 1) : path; return rest.includes('/') ? rest.split('/')[0] : null; }
+function moduleOfPath(path) { if (BASE && !path.startsWith(BASE + '/')) return null; const rest = BASE ? path.slice(BASE.length + 1) : path; return rest.includes('/') ? rest.split('/')[0] : null; }
 function moduleId(name) { return BASE ? BASE + '/' + name : name; }
 function moduleLinks(name) {
   const out = new Map(), inn = new Map();
@@ -836,6 +846,7 @@ function renderCrumbs() {
   document.getElementById('crumbs').innerHTML = list.map((n, i) =>
     `${i ? '<span class="sep">›</span>' : ''}<button data-id="${esc(n.id)}" class="${n === list[list.length - 1] ? 'current' : ''}">${esc(n.name)}</button>`).join('')
     + `<span class="hint">click a box to open it · click its name bar again, or <kbd>Esc</kbd>, to close it</span>`
+    + (otherCode ? `<button data-id="${esc(otherCode.id)}">Other code</button>` : '')
     + `<button class="ask" data-ask title="Ask a question about the selected box">Ask about this</button>`;
 }
 document.getElementById('crumbs').addEventListener('click', (e) => {
@@ -1784,12 +1795,25 @@ function modulePanel(n) {
     <h3>Largest files</h3><div class="rows">${biggest.map(fileRow).join('')}</div>`;
 }
 function folderPanel(n) {
-  const files = filesUnder(n).filter((f) => sizeOf(f) > 0).sort((a, c) => a.name.localeCompare(c.name));
-  return `<div class="kind">Folder</div><h2>${esc(n.id)}</h2>${askButton()}<p class="summary">${esc(DATA.folders[n.id] || 'No description yet.')}</p>
-    <h3>${files.length} files</h3><div class="rows">${files.map(fileRow).join('')}</div>`;
+  const files = folderFiles(n);
+  const folders = visibleChildren(n).filter((child) => child.kind === 'folder');
+  const biggest = [...files].sort((a, b) => sizeOf(b) - sizeOf(a) || a.id.localeCompare(b.id)).slice(0, 6);
+  return `<div class="kind">Folder</div><h2>${esc(n === otherCode ? n.name : n.id)}</h2>${askButton()}<p class="summary">${esc(DATA.folders[n.id] || 'No description yet.')}</p>
+    <div class="stats two"><div class="stat"><b>${fmt(sizeOf(n))}</b><small>lines</small></div><div class="stat"><b>${fmt(files.length)}</b><small>files</small></div></div>
+    ${folders.length ? `<h3>Subfolders</h3><div class="rows">${folders.map((child) => `<button class="row" data-go="${esc(child.id)}"><span><b>${esc(child.name)}</b></span><span class="r">${fmt(sizeOf(child))} lines</span></button>`).join('')}</div>` : ''}
+    <h3>Largest files</h3><div class="rows">${biggest.map(fileRow).join('')}</div>
+    <details class="acc" data-folder-files="${esc(n.id)}"><summary>Show all ${files.length} files</summary><div class="rows"></div></details>`;
 }
-function fileRow(n) {
-  return `<button class="row${n === state.focus ? ' open' : ''}" data-go="${esc(n.id)}"><span><b>${esc(n.name)}</b><small>${esc(clip(n.file?.summary || '', 110))}</small></span><span class="r">${fmt(sizeOf(n))}</span></button>`;
+function folderFiles(node) { return filesUnder(node).filter((file) => sizeOf(file) > 0); }
+panel.addEventListener('toggle', (e) => {
+  const details = e.target;
+  if (!details.matches?.('details[data-folder-files]') || !details.open) return;
+  const node = nodes.get(details.dataset.folderFiles);
+  if (node) details.querySelector('.rows').innerHTML = folderFiles(node)
+    .sort((a, b) => a.id.localeCompare(b.id)).map((file) => fileRow(file, true)).join('');
+}, true);
+function fileRow(n, fullPath = false) {
+  return `<button class="row${n === state.focus ? ' open' : ''}" data-go="${esc(n.id)}"><span><b>${esc(fullPath === true ? n.id : n.name)}</b><small>${esc(clip(n.file?.summary || '', 110))}</small></span><span class="r">${fmt(sizeOf(n))}</span></button>`;
 }
 function filePanel(n) {
   const f = n.file;

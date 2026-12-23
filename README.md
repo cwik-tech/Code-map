@@ -284,9 +284,12 @@ npm run map serve           # same as: code-map serve
 | Switch light and dark | Click the moon button at the top right. |
 | Make the right panel wider or narrower | Drag its left edge. Double-click the edge to reset it. The width is remembered. |
 
+The overview follows the configured source roots. Auxiliary code outside their common folder stays available through **Other code** above the map, without moving the application's modules up a level.
+
 ### The right-hand panel
 
 - **Details:** what the selected box is for, how big it is, what it imports (outlined in orange on the map), what imports it (outlined in violet), and which tests use it.
+  - For a folder, Details shows line and file counts, immediate subfolders and the six largest files. Expand **Show all files** to load the complete descendant list with full paths.
   - For a file or function, a **Connections** diagram sits under the numbers: the file in the middle, the files that use it on the left, the files it uses on the right. Click a neighbour to walk there.
   - For the whole project, the default view is the **Backbone** graph (a legend above it shows the four roles and how many files each has): only the files that aren't leaves, in three layers (top level at the top, hubs in the middle, foundations at the bottom), with their import links. Hover a dot, or any box on the map, to light up its links: orange = what it uses, violet = what uses it. Hovering a dot also outlines the file on the map, and hovering a module lights up all its backbone files. A module's own panel shows the same graph with its files highlighted.
   - Next to it, **Progress** shows each module's functions with a matching body versus declaration only (striped, with external providers unverified), and how many of its files tests import directly. The **Coupling** tab (second, after Backbone) shows the coupling chart (below), and **Budget** shows each module's lines against its line budget (called **Lines** when the project has no budget).

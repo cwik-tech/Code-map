@@ -1,5 +1,20 @@
 # Verification roadmap status
 
+## Viewer navigation regression on 2026-11-06
+
+The working-tree change on `e961703` restores the source-root overview and module identity when auxiliary code is mapped, and summarizes folder Details. The existing Customer Lens HTML was rendered again from its unchanged embedded scan data. The [navigation guide](../README.md#the-right-hand-panel) describes the controls.
+
+| Check | Result |
+| --- | --- |
+| Regression before implementation | The overview, deep-source-root and folder-summary cases failed on the original viewer |
+| `node --test test/viewer-navigation.test.mjs` | Exit 0; 7 passed, including an isolated headless Chrome test of module selection, lazy expansion and auxiliary-script navigation |
+| `heavy-run --label code-map -- npm test` | Exit 1; 2,185 tests, 2,183 passed, 1 failed, 1 skipped; 181,054 ms. The existing hook case at `test/codebase-index-hooks.test.mjs:43` returned a null process status after its 3-second timeout |
+| `node --test --test-name-pattern='AC11 installed hook' test/codebase-index-hooks.test.mjs` | Exit 0; the failing hook case passed alone. The aggregate run remains failed |
+| Actual Customer Lens page | Isolated headless Chrome rendered the generated data with `src` as the overview, `features` as a module, feature subdivisions visible and all four auxiliary files retained. Screenshot inspected |
+| Typecheck and lint | Not configured in this repository; neither result is claimed |
+| Syntax and whitespace | `node --check test/viewer-navigation.test.mjs` and `git diff --check` pass; Chrome initialized the complete generated viewer |
+| Static change verification | INSUFFICIENT_EVIDENCE, exit 3, no failed or blocking checks. Structural Integrity, Verification Coverage and Behavioral Confidence unassessed; Change Completeness 2/5. Embedded viewer imports are not assessed; bound test/coverage reports and a confirmed regression oracle were not supplied |
+
 ## Codebase index phase 1 on 2026-11-01
 
 Implementation started on `code-index` at `31011e8`. During the run, HEAD advanced to `d4ec1a0` through a concurrent commit.

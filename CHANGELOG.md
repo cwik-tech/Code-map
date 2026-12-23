@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Keep the application overview and module Details stable when auxiliary scripts outside the source roots are mapped; retain those files under Other code.
+- Summarize folder Details with counts, subfolders and six largest files, and load the full file list only when expanded.
 - Read purpose comments before any first source statement and skip copyright and license notices.
 - A doc comment directly on the first declaration documents that declaration, so it is no longer part of the file purpose.
 - Codebase index: the folder detail and the file lookup print compact text lines instead of JSON, and the brief has one valid Markdown folder table without an empty Purpose column.
