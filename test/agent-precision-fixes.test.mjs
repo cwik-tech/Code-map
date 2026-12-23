@@ -14,7 +14,8 @@ import { analyzeProject } from '../lib/analysis.mjs';
 import { deriveFindings } from '../lib/findings.mjs';
 import { parseShell } from '../lib/shell/parse.mjs';
 import { collectShell } from '../lib/shell/collect.mjs';
-import { detectRoots, isScaffoldTemplate } from '../lib/project.mjs';
+import { detectRoots, isScaffoldTemplate, defaults } from '../lib/project.mjs';
+import { findInterpreter } from '../lib/python/interpreter.mjs';
 import { nextEntryFiles } from '../lib/frameworks/next-routes.mjs';
 import { linkE2eRoutes } from '../lib/frameworks/next-e2e-links.mjs';
 import { readBoundariesInventory } from '../lib/contracts/boundaries-inventory.mjs';
@@ -23,6 +24,9 @@ import { testWeakening } from '../lib/verify-change.mjs';
 import { analyzePackages } from '../lib/packages/index.mjs';
 import { collectRust } from '../lib/rust/collect.mjs';
 import { collectTauri } from '../lib/rust/tauri.mjs';
+import { htmlScripts } from '../lib/html-scripts.mjs';
+import { htmlScripts as reexportedHtmlScripts } from '../lib/codebase-index/collect.mjs';
+import { collect } from '../lib/build.mjs';
 
 const cli = fileURLToPath(new URL('../bin/code-map.mjs', import.meta.url));
 
@@ -247,4 +251,96 @@ test('Rust/Tauri navigation, Playwright E2E links, boundaries.json, index caller
   assert.equal(badCheck.status, 'ACTION_NEEDED');
   assert.equal(badCheck.issues.some((item) => item.ruleId === 'IMPORT-UNRESOLVED'), true);
   assert.equal(existsSync(join(store, 'indexes')), true);
+});
+
+test('detectRoots discovers sibling roots from JSONC tsconfig*.json and package.json bin/exports without enabling electron or scripts', () => {
+  const paths = [
+    'package.json',
+    'tsconfig.cli.json',
+    'tsconfig.core.json',
+    'tsconfig.mcp.json',
+    'tsconfig.electron.json',
+    'tsconfig.scripts.json',
+    'src/app.ts',
+    'cli/index.ts',
+    'core/engine.ts',
+    'mcp/server.ts',
+    'electron/main.ts',
+    'scripts/build.ts',
+    'pkg-bin/run.ts',
+    'pkg-exp/index.ts',
+  ];
+  const manifest = JSON.stringify({
+    name: 'demo-mono',
+    bin: { demo: './pkg-bin/run.ts' },
+    exports: { '.': { import: './pkg-exp/index.ts' } },
+  });
+  const texts = new Map([
+    ['package.json', manifest],
+    ['tsconfig.cli.json', '{\n  // CLI project with comment\n  "compilerOptions": { "rootDir": "cli" }\n}\n'],
+    ['tsconfig.core.json', '{\n  // Core project with include glob\n  "include": ["core/**/*.ts"]\n}\n'],
+    ['tsconfig.mcp.json', '{\n  // MCP project\n  "references": [{ "path": "./mcp" }]\n}\n'],
+    ['tsconfig.electron.json', '{ "compilerOptions": { "rootDir": "electron" } }'],
+    ['tsconfig.scripts.json', '{ "compilerOptions": { "rootDir": "scripts" } }'],
+  ]);
+  const roots = detectRoots(paths, {}, manifest, texts);
+  assert.deepEqual(roots, ['src', 'cli', 'core', 'mcp', 'pkg-bin', 'pkg-exp']);
+  assert.equal(roots.includes('electron'), false);
+  assert.equal(roots.includes('scripts'), false);
+});
+
+test('htmlScripts extraction removes CYCLE-VALUE between lib/build.mjs and lib/codebase-index/collect.mjs while preserving re-export', () => {
+  assert.equal(reexportedHtmlScripts, htmlScripts);
+  const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+  const facts = collect(repoRoot, { ...defaults, out: 'docs/code-map/code-map.html' }, { worktree: true });
+  const analysis = analyzeProject({ files: facts.files, testFiles: [], coChanges: { changes: {} }, changes: {} });
+  const valueCycles = analysis.cycles?.value ?? [];
+  const hasBuildCollectCycle = valueCycles.some((cycle) => {
+    const nodes = Array.isArray(cycle) ? cycle : (cycle.files ?? cycle.nodes ?? []);
+    return nodes.includes('lib/build.mjs') && nodes.includes('lib/codebase-index/collect.mjs');
+  });
+  assert.equal(hasBuildCollectCycle, false);
+});
+
+test('index file renders test, helper, and template files; check skips helpers and promotes depth-2 consumers; Python symbols render readable signatures', (t) => {
+  const { repo, store } = makeRepo(t, {
+    'package.json': JSON.stringify({ name: 'codex-fixes-demo', type: 'module' }),
+    'src/lib.ts': 'export function greet(name: string) { return `hi ${name}`; }\n',
+    'tests/helper.ts': "import { greet } from '../src/lib.ts';\nexport const runGreet = (n: string) => greet(n);\n",
+    'tests/via-helper.test.ts': "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { runGreet } from './helper.ts';\ntest('greets', () => { assert.equal(runGreet('a'), 'hi a'); });\n",
+    'scaffolds/web/files/page.ts': 'export const tpl = 1;\n',
+    'py/mod.py': 'def format_item(name: str, count: int = 1) -> str:\n    return f"{name}:{count}"\n',
+  });
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args, '--store', store], { cwd: repo, encoding: 'utf8' });
+  const indexed = run('index', '--worktree');
+  assert.equal(indexed.status, 0, indexed.stderr);
+
+  const testView = run('index', 'file', 'tests/via-helper.test.ts');
+  assert.equal(testView.status, 0, testView.stderr);
+  assert.match(testView.stdout, /\(javascript|typescript|Framework:/);
+  assert.match(testView.stdout, /kind: tests; cases: 1/);
+
+  const helperView = run('index', 'file', 'tests/helper.ts');
+  assert.equal(helperView.status, 0, helperView.stderr);
+  assert.match(helperView.stdout, /helper/);
+  assert.match(helperView.stdout, /kind: helper; cases: 0/);
+
+  const tplView = run('index', 'file', 'scaffolds/web/files/page.ts');
+  assert.equal(tplView.status, 0, tplView.stderr);
+  assert.match(tplView.stdout, /\(template\)/);
+
+  writeFileSync(join(repo, 'src/lib.ts'), 'export function greet(name: string) { return `hello ${name}`; }\n');
+  const checkRes = run('check', '--worktree', '--json');
+  assert.equal(checkRes.status, 0, checkRes.stderr);
+  const report = JSON.parse(checkRes.stdout);
+  const testPaths = report.testsToRun.map((item) => item.path);
+  assert.equal(testPaths.includes('tests/helper.ts'), false);
+  assert.equal(testPaths.includes('tests/via-helper.test.ts'), true);
+
+  if (findInterpreter().state === 'KNOWN') {
+    const pySym = run('index', 'symbol', 'format_item');
+    assert.equal(pySym.status, 0, pySym.stderr);
+    assert.match(pySym.stdout, /format_item: exported function/);
+    assert.match(pySym.stdout, /Signature: def format_item\(name: str, count: int = \.\.\.\) -> str/);
+  }
 });
