@@ -66,6 +66,7 @@ For Electron projects, inspect [IPC contracts](docs/electron.md).
 - **Share one file.** The page is a single HTML file. You can keep it, email it or open it later.
 - **Let an assistant write the descriptions.** `code-map todo` lists the files without a description, ready to give to an assistant. The map marks a description as stale when the file's exports change.
 - **Give AI agents the same facts.** Use `code-map index` (stored outside the repository under `~/.cache/code-map/indexes/<worktree-hash>/`, with `index callers` and navigation-only Rust/Tauri support) to find code, `code-map check --worktree` for compact diff-scoped high-confidence checks, and `code-map inspect` for structured JSON containing dependencies, cycles, shared-type candidates, declaration metrics, export usage, candidate tests and the test-quality summary. Refer to [AI-AGENT-USE.md](AI-AGENT-USE.md).
+- **Inspect Terraform configuration.** Find declarations, local module links, duplicate addresses and missing references in native and JSON configuration. See [Terraform support and limits](docs/retrieval.md#terraform-configuration).
 - **Map TypeScript, JavaScript and Python projects, and their shell scripts.** TypeScript and JavaScript scans include Next.js-style aliases and `require(…)` imports. Refer to [Python scanning](docs/python.md) for Python imports and test discovery, and to [Shell scanning](docs/shell.md) for sh, bash and zsh scripts and their tests.
 
 Verification also reports [measured coverage information](docs/coverage.md): project totals, mapped counters, coverage loss and unexecuted exports.
@@ -765,6 +766,8 @@ It's up to you. It's a normal file and can be rebuilt any time. Commit `descript
 | `lib/complexity-areas.mjs`, `lib/bundle-evidence.mjs` | Aggregates cognitive totals and explains orphan leads with bound bundle evidence |
 | `lib/complexity.mjs` | Counts three function values: cyclomatic complexity, cognitive complexity and nesting depth. Records function lines and compares snapshots |
 | `lib/analysis.mjs` | Shared structural checks and compact report selection for CLI and HTML |
+| `lib/terraform.mjs` | Reads Terraform declarations and references, links local modules and checks addresses |
+| `lib/shell/bats.mjs` | Finds Bats assertions in shell commands, Node scripts and heredocs |
 | `lib/migrations.mjs` | Validates migration patterns and extracts import and call uses |
 | `lib/revision-policy.mjs` | Compares revision policies and reports public export permissions as information |
 | `lib/rules.mjs` | Checks the architecture rules from `.code-map.json` for the reports and the page |
@@ -841,7 +844,7 @@ It's up to you. It's a normal file and can be rebuilt any time. Commit `descript
 | `lib/size-report.mjs` | Validates size reports, compares snapshots and formats size observations |
 | `lib/manifest.mjs` | Bind test, compiler, coverage, mutation, size, timing, audit and discovery reports to a snapshot |
 | `lib/adapters/istanbul.mjs`, `lib/adapters/junit.mjs`, `lib/adapters/report-cases.mjs`, `lib/adapters/run-manifest.mjs`, `lib/adapters/test-list.mjs`, `lib/adapters/runner-list.mjs`, `lib/adapters/test-results-json.mjs`, `lib/adapters/tsc.mjs` | Validate JUnit, Jest, Vitest, compiler, coverage, discovery and run-manifest inputs |
-| `lib/supply/compare.mjs`, `lib/supply/lockfile.mjs`, `lib/supply/npm-audit.mjs`, `lib/supply/policy.mjs`, `lib/supply/summary.mjs` | Read supported root lockfiles, compare dependencies and apply supply-chain policy. Read bound advisory reports |
+| `lib/supply/compare.mjs`, `lib/supply/lockfile.mjs`, `lib/supply/npm-audit.mjs`, `lib/supply/policy.mjs`, `lib/supply/summary.mjs` | Read supported package lockfiles, compare dependencies and apply supply-chain policy. Read bound advisory reports |
 | `lib/harness/route.mjs`, `lib/harness/call.mjs`, `lib/harness/corpus.mjs`, `lib/harness/coverage.mjs`, `lib/harness/effects.mjs`, `lib/harness/fixtures.mjs`, `lib/harness/metadata.mjs`, `lib/harness/files.mjs`, `lib/harness/generator.mjs`, `lib/harness/loader.mjs`, `lib/harness/normalize.mjs`, `lib/harness/report.mjs`, `lib/harness/run.mjs`, `lib/harness/runtime.mjs`, `lib/harness/spec.mjs`, `lib/harness/migrate.mjs`, `lib/harness/migrate-prepare.mjs` | Validate harness specifications, prepare worker scripts, run bounded checks and read harness reports |
 | `lib/mutation/cache.mjs`, `lib/mutation/outcome.mjs`, `lib/mutation/cli.mjs`, `lib/mutation/edit.mjs`, `lib/mutation/generate.mjs`, `lib/mutation/report.mjs`, `lib/mutation/run.mjs`, `lib/mutation/verify.mjs` | Generate parser edits, run isolated mutants, cache revision results and read Stryker reports |
 | `lib/worker/cli.mjs` | Reads the options of `code-map authorize` and `code-map run` |

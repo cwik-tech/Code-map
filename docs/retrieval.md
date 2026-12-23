@@ -195,15 +195,62 @@ A status compares declared signatures. It is a lead, not a compatibility verdict
 - Without `--types`, an inferred type can also change through a type in another file. When the declaration source is the same, the export is unchanged.
 - A namespace declaration is compared by its source only.
 
+## Terraform configuration
+
+Use `inspect --summary` to see the `terraform` inventory. Each directory forms a separate module.
+The inventory reports file, directory, declaration and link counts. Check `unknown` for files that the scanner cannot interpret.
+The `issues` count includes each occurrence. Findings group occurrences by file, rule and address.
+
+Use `inspect --analysis <id> --file infra/main.tf` to read the selected configuration under `terraform.files`.
+The summary covers the project. The file list and issues follow the selection.
+Use `index folder infra`, `index file infra/main.tf` and `index symbol var.region` for navigation.
+The index lists declarations as symbols and local module files as imports.
+`check` reports new Terraform findings under the same comparison rules as other files.
+
+Code-map scans regular `.tf` and `.tf.json` files up to 1 MiB outside ignored folders.
+It excludes Terraform caches, state and variable value files. It reports symlinks and override files as unknown.
+It runs no Terraform command, contacts no service and stores no argument bodies.
+It recognizes variable, output, resource, data, provider and module blocks with simple ASCII labels.
+A relative module source must be a literal repository path.
+The external count includes ignored folders and sources that the scanner cannot resolve locally.
+The completeness table counts Terraform files separately. Files with unknown syntax count as skipped.
+A comparison marks an unmatched finding as unknown when the other snapshot has an incomplete module at that path.
+
+The scanner checks duplicate addresses except providers, missing local configurations and simple `var.name` and `module.name` references.
+It skips missing-reference checks in directories with unknown configuration files.
+It skips heredoc contents and recognizes only simple interpolations in strings.
+JSON support uses object form. The scanner skips `//` properties. JSON lines are unknown and repeated JSON keys collapse.
+A loop variable named `var` or `module` can produce a false reference.
+Complex templates, dynamic expressions, provider aliases, module outputs and resource references need manual review.
+The scanner cannot validate HCL, evaluate a plan, verify permissions or establish deployment safety.
+
+## Test and import evidence
+
+- `unknownAssertions` counts unresolved callbacks and dynamic dispatch. A visible adapter check can coexist with an unknown case body.
+- Vitest conditional tables count once. Playwright fixtures can use a local alias of `test.extend`. The scanner follows up to four imported fixture links.
+- A timer in a direct multi-entry `Promise.race` can bound a wait. A timer that only resolves a promise outside a race remains a wait candidate.
+- `generatedImports` counts unresolved edges under declared output paths. It cannot prove that generation succeeds.
+- `conditionalImports` lists unresolved optional loads. Required relative imports remain eligible for findings.
+- `typeProviders` names matching npm lockfile entries for type-only package imports. A locked provider leaves compiler resolution unknown.
+  The scanner requires a top-level `@types` entry in the importing package's own npm lockfile. It does not infer workspace hoisting or subpath coverage.
+- With no explicit roots or top-level `src`, the scanner checks `scripts` without changing the source roots used for comparisons.
+- Environment evidence includes typed `env` parameters, constant aliases, fixed key lists and literal keys in `z.object` schemas.
+  The scanner follows direct calls that pass the environment to a local function declaration.
+  A typed parameter alone can explain a declared template key. It cannot establish an undeclared key.
+  Schema checks cover literal properties in `z.object`, `z.strictObject` and `.extend`. Computed keys and cross-file schema composition can escape detection.
+
 ## Dependencies and supply chain
 
 A snapshot with a lockfile gets a `supply` part in its summary.
-Code-map reads one root lockfile from the analyzed snapshot.
+Code-map reads one lockfile at the root and one per nested folder with a package manifest.
 Precedence is npm shrinkwrap, npm package-lock, pnpm, Yarn, then Bun.
 It supports npm versions 1–3, pnpm versions 6 and 9, Yarn classic version 1, and text Bun versions 0–1.
 The pnpm reader accepts generated mapping YAML, inline resolution maps and inline scalar arrays.
 It refuses aliases, tags, block scalars, sequence blocks, duplicate keys and unsupported indentation.
-Binary Bun and nested lockfiles remain unreadable.
+Code-map skips binary Bun lockfiles and nested lockfiles without a sibling package manifest.
+A single readable nested tree becomes the primary inventory when the root has no lockfile.
+With multiple trees, `additional` lists separate counts. Policy checks cover each tree.
+Dependency pages and SBOM output use the primary tree. A comparison across multiple trees returns unknown.
 The summary of a project without a lockfile has no `supply` part.
 
 Two terms apply to the packages:
@@ -214,8 +261,8 @@ Two terms apply to the packages:
 | Field | Contents |
 | --- | --- |
 | `lockfile`, `lockfileVersion` | The lockfile that Code-map read and its version, or null when it read none |
-| `lockfiles` | Each lockfile at the root, with its `manager` and its `state`: `read`, `ignored` (another root lockfile takes precedence), `invalid`, `too-large` or `unsupported-version`. The last three have an `error` |
-| `nested` | The number of lockfiles in subfolders, and at most 10 of their paths. Code-map does not read them. Lockfiles inside `node_modules` are left out |
+| `lockfiles` | Each candidate lockfile, with its `manager` and its `state`: `read`, `ignored` (another lockfile takes precedence in the folder), `invalid`, `too-large` or `unsupported-version`. The last three have an `error` |
+| `nested` | The number of lockfiles in subfolders without a package manifest, and at most 10 of their paths. Code-map does not read them. Lockfiles inside `node_modules` are left out |
 | `counts` | `packages` and `local`. Then, for the packages that are not local: `dev`, `optional`, `peer`, `installScripts`, `withoutIntegrity` (downloaded packages without an integrity value), `otherHosts` (packages from a host other than `registry.npmjs.org`) and `unknownHost` (downloaded packages without a resolved URL) |
 | `licenses` | `total`, the number of different licenses, and at most 20 `items` with `license` and `count`, most frequent first. `license: null` counts the packages that have no license in the lockfile |
 | `policy` | The `supplyChain` policy of `.code-map.json`, or null |
@@ -642,6 +689,9 @@ A pattern finding (refer to [operational patterns and syntax errors](#operationa
 | `NEXT-USE-SERVER-EXPORT` | high | pattern | C26 | A file with the directive `'use server'` exports a value that is not an async function |
 | `DEPENDENCY-LICENSE` | high | inventory | C34 | A package in the lockfile has a license that the `supplyChain` policy denies or does not allow |
 | `DEPENDENCY-HOST` | high | inventory | C34 | A package in the lockfile comes from a host that is not in `allowedHosts` of the `supplyChain` policy |
+| `TF-DUPLICATE` | medium | graph | C01 | Two blocks in a module declare the same address |
+| `TF-UNDECLARED` | medium | graph | C01 | A module or variable reference has no matching declaration |
+| `TF-MODULE-MISSING` | medium | graph | C01 | A local module source has no mapped configuration |
 | `IMPORT-UNRESOLVED` | medium | graph | C01 | A relative import matches no file in the snapshot. Specifiers with `?` or `!` are not checked |
 | `OWNER-CROSS-IMPORT` | medium | graph | C31 | With `"ownership": { "forbidCrossOwnerImports": true }`, a file imports a file and the two files have no common owner in CODEOWNERS. Refer to [layers and owners](#layers-and-owners) |
 | `PACKAGE-UNDECLARED` | medium | graph | C01 | A file imports a package that its `package.json` does not declare. Refer to [package checks](#package-checks) |
@@ -1001,7 +1051,7 @@ The *owner* of a file is the nearest `package.json` above it, including a manife
 
 | Rule | When Code-map reports it |
 | --- | --- |
-| `PACKAGE-UNDECLARED` | The owner does not declare the package in any dependency field. Packages selected by repository workspace patterns and self-references are exempt. Ancestor declarations do not count, including for private packages and tests. `declaredBy` names an ancestor declaration for context |
+| `PACKAGE-UNDECLARED` | The owner does not declare the package in any dependency field. Guarded loads and type-only imports with a matching locked provider appear separately in [import evidence](#test-and-import-evidence). Packages selected by repository workspace patterns and self-references are exempt. Ancestor declarations do not count, including for private packages and tests. `declaredBy` names an ancestor declaration for context |
 | `PACKAGE-DEV-ONLY` | A production file imports a package declared only in `devDependencies`, excluding type-only imports, `electron` and its subpaths. Tests, config files, stories, and files in `scripts` are development files |
 | `PACKAGE-UNRESOLVED` | A declared package has no folder in `node_modules` from the file folder to the repository root. All four dependency fields count, including peers and optional dependencies |
 | `PACKAGE-SUBPATH-NOT-EXPORTED` | The installed manifest has an `exports` field that does not export the imported subpath. Type-only imports also count |
@@ -1041,7 +1091,7 @@ Code-map does not check these specifiers against a `package.json`. The gap `pack
 - The other fields of the `package.json`, such as `prettier` or `eslintConfig`, and the config files at the package root: `*.config.*`, `.*rc` files, JSON, TOML and YAML files, and `index.html`. An ESLint or Babel plugin, config or preset also counts by its short name, such as `react` for `eslint-plugin-react`.
 - A JSX file counts as a use of `react`. A declared `next` counts as a use of `react`, `react-dom` and `sharp`, and a declared `react-dom` counts as a use of `react`.
 
-Code-map skips the `@types` packages, and it does not check `devDependencies`. A `package.json` with no code or style file below it is not checked, and the gap `dependenciesUnchecked` names it. Code-map does not read the rc files of package managers, because they can hold credentials. It does not read the lockfiles either, because a lockfile names every package.
+Code-map skips the `@types` packages, and it does not check `devDependencies`. A `package.json` with no code or style file below it is not checked, and the gap `dependenciesUnchecked` names it. Code-map does not read the rc files of package managers, because they can hold credentials. The unused-dependency check excludes lockfiles because they name every package.
 
 **Orphaned files (C32).** `FILE-ORPHANED` is a source file that no other file imports and that is not an entry point. The importers are the source files, the test files and the code files outside the source roots. A `new URL('./x', import.meta.url)` reference also counts as an import. These files are entry points:
 
@@ -1178,12 +1228,12 @@ The analysis ID is a hash of the inputs that decide the analysis:
 
 - The repository folder and the snapshot selector
 - The commit SHA that the selector resolves to, and the mapped ref
-- For a working tree: a content hash of each code, declaration, JSON, Prisma, regular env template, CODEOWNERS or package config file that differs from the commit, because the collector reads these files. The model files in `.code-map/models` and `.code-map/decisions` are JSON files, so a model edit changes the ID. The [triage file](#triage-findings) is not an input. For any other file, only whether it is there, because an import can resolve to it. Checked README and docs Markdown files, schema contracts and deployment declarations also count by content. An edit of a generated page does not change the ID. Staging a change with `git add` does not change the ID either, because the index does not count. A file marked assume-unchanged or skip-worktree counts with its content. A tracked symlink counts with the content of its target when the commit does not hold the target. Env templates and contracts never count target content
+- For a working tree: a content hash of each code, declaration, JSON, Prisma, regular env template, CODEOWNERS or package config file that differs from the commit, because the collector reads these files. The model files in `.code-map/models` and `.code-map/decisions` are JSON files, so a model edit changes the ID. The [triage file](#triage-findings) is not an input. For any other file, only whether it is there, because an import can resolve to it. Checked README and docs Markdown files, schema contracts and deployment declarations also count by content. An edit of a generated page does not change the ID. Staging a change with `git add` does not change the ID either, because the index does not count. A file marked assume-unchanged or skip-worktree counts with its content. A tracked symlink counts with the content of its target when the commit does not hold the target. Env templates, contracts and Terraform configuration never count target content
 - The first existing branch of `main`, `master`, `origin/main` and `origin/master`, which `--change branch` uses
 - The form of the history: whether the clone is shallow, and digests of the shallow boundary, the grafts file and the replace refs
 - The loaded `.code-map.json`, the test-labels file, and the coverage file with its modification time
 - The analyzer: the code-map version, a hash of its source files, and the TypeScript and Node versions
-- The root lockfile of the project
+- The root lockfile of the project. Nested lockfiles and regular Terraform configuration also affect working-tree freshness. Run manifests still use the root lockfile field
 - The installed state for the selected snapshot: module-folder existence, resolved package locations, and their `exports` fields. Nested installations also count. A relevant install or exports change gives a new analysis ID
 
 The same inputs give the same ID. View options (`--file`, `--change`, `--summary`, `--part` and paging) do not change the ID. Code-map hashes files itself, and it runs Git without optional locks and with a private copy of the index, so it does not change the repository. Refer to the limits below for two cases inside Git. The stored analysis keeps no history strip, so `--history` does not apply.
@@ -1260,7 +1310,7 @@ When a command fails, it prints a message to standard error, prints nothing to s
 - The first summary of a snapshot costs a full collection. The file cache reuses per-file scans of unchanged files. Path and helper scans share each file's syntax tree and checker. Code-map still reads every file from Git, resolves every import and runs every step that reads more than one file.
 - An entry of the file cache holds the resolver answers of one snapshot. When the base and the head of a comparison resolve an import of an unchanged file to different files, each analysis parses that file again and replaces the entry of the other one.
 - Findings are static leads. Inspection runs no project test or command. Confirm each finding in the code before you act on it.
-- The supply part reads one supported lockfile at the root. It runs no package manager, reads no file in `node_modules` and uses no network. A license in the lockfile is the license that the package declares.
+- The supply part reads one supported lockfile per package folder. It runs no package manager, reads no file in `node_modules` and uses no network. A license in the lockfile is the license that the package declares.
 - No verification ran. The summary has no rating, no readiness and no PASS or FAIL result.
 - A layer or owner finding is a lead about an import, not a proof of a call. A CODEOWNERS file tells who reviews a file. It does not prove a boundary in the code. Code-map does not ask GitHub whether an owner exists.
 - No check of `code-map verify` reads `OWNER-CROSS-IMPORT`. The architecture-rule check reads the `ARCH-RULE` findings, and thus the layer rules.

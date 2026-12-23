@@ -1,5 +1,16 @@
 # Verification roadmap status
 
+## Terraform inspection and scan accuracy on 2026-12-23
+
+See the [reference scan and review record](records/2026-12-23-scan-accuracy.md) for the observed changes and remaining limits.
+
+| Check | Result |
+| --- | --- |
+| JavaScript syntax and diff | `node --check` passed on all 33 changed JavaScript files. `git diff --check` passed. The repository defines no separate typecheck or lint command. |
+| Full suite through `tests-distributor` on Mac | Trace `20261223T212552Z-ca4ab02b1edd` (full suite). Exit 0 in 200,010 ms. Of 2,234 tests, 2,233 passed, none failed and one required an optional XState installation and was skipped. All 35 new regression tests passed. |
+| Static verification from HEAD to the working tree | Exit 3, `INSUFFICIENT_EVIDENCE`. No failed or blocking checks. No bound run or line coverage. Consumer contracts and acceptance criteria remain unverified by the static profile. |
+| Scope | The Terraform checks used static inputs only. No Terraform command, reference project test or separate capability trace ran for this change. |
+
 ## Agent precision, external index, `code-map check` and coverage updates on 2026-12-23
 
 Implemented the approved repairs and extensions across TypeScript, shell/Bats/zsh, Python, external index storage, reverse callers, navigation-only Rust and Tauri indexing, Playwright E2E route candidate links, optional `scripts/ci/boundaries.json` inventory links, summary ranking, and the diff-scoped `code-map check` command.

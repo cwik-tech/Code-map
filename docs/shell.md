@@ -165,6 +165,19 @@ Code-map finds the cases of these test styles:
 A one-scenario script is a common style for end-to-end tests: the script runs one scenario and stops with a failure status when a check fails.
 A script that another test sources or runs stays a helper, also when it has such checks.
 
+### Bats and Node
+
+A single dash tells Node to read standard input. Later arguments can name directories.
+Code-map inspects quoted Node heredocs and direct JavaScript calls in the snapshot.
+It follows local functions, immediate function calls and common array callbacks. It recognizes ES imports and literal CommonJS loads of Node assertions. It does not execute the selected case.
+A computed dispatch or an unresolved helper can leave the case body unknown.
+The scanner skips Node inputs longer than 262,144 characters.
+A plain Bats `run` captures the status. The case still needs to check it.
+
+Quiet grep commands and explicit conditional awk exits also count as checks.
+The scanner recognizes polling when a loop increments a counter by one and tests it with `test` or `[` and a numeric upper bound.
+Other forms, including arithmetic conditions, can still appear as fixed waits.
+
 ### Ad hoc check helpers
 
 Many shell tests define their own helpers instead of a framework.

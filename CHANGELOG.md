@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Inspect and index Terraform configuration and check for duplicate addresses, missing module sources and undeclared variables or modules.
+- Read lockfiles in nested packages and show separate inventory counts.
+
 - Add `code-map check [--base <ref>] [--worktree|--ref <ref>] [--json]` for compact, diff-scoped agent checks listing only high-confidence new issues, likely call-site breaks and affected tests to run.
 - Add `code-map index callers <symbol>` with static source and test callers across TS/JS, Python, Shell and Rust, plus searched-language coverage disclosure on "not found" results.
 - Add bounded, navigation-only Rust and Tauri indexing (`Cargo.toml`, `.rs` items, `#[tauri::command]` handlers paired with frontend `invoke` calls) with zero lint findings.
@@ -17,6 +20,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Find the cases of bats, shunit2, bashunit, ShellSpec and ad hoc check-helper shell tests, and link each case to the launcher functions that its action reaches. Shell test scripts are no longer listed as unreadable, unless they have syntax errors.
 
 ### Fixed
+
+- Recognize Bats checks in Node scripts and heredocs, and separate unresolved dispatch from missing assertions.
+- Keep stdin arguments out of script dependencies and distinguish guarded loads, generated paths and locked type providers.
+- Recognize conditional Vitest tables and extended Playwright fixtures.
+- Separate bounded polling and race deadlines from unconditional pauses.
+- Discover top-level scripts in repositories without a source directory and track environment reads through typed inputs and schemas.
 
 - Move `code-map index` storage outside the repository under `<store>/indexes/<worktree-hash>/` so indexing writes zero files or symlinks into mapped checkouts.
 - Keep TS property-access test callbacks active instead of marking them `todo`, resolve local object-literal callbacks and count `fast-check` `fc.assert` assertions.
