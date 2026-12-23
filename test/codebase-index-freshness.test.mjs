@@ -5,12 +5,14 @@ import { renameSync, rmSync, writeFileSync, readlinkSync, symlinkSync } from 'no
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fixture, cli } from './codebase-index-fixtures.mjs';
+import { indexRoot } from '../lib/codebase-index/storage.mjs';
 
 test('AC6 D7 check uses one line and exits 1 for missing or damaged generations and 2 when it cannot check', (t) => {
   const f = fixture(t);
   assert.equal(f.run('check', '--worktree').status, 1);
   assert.equal(f.run('--worktree').status, 0);
-  const current = join(f.repo, '.code-map/index', readlinkSync(join(f.repo, '.code-map/index/current')));
+  const root = indexRoot(f.repo, f.store);
+  const current = join(root, readlinkSync(join(root, 'current')));
   writeFileSync(join(current, 'index.json'), '{}');
   const damaged = f.run('check', '--worktree');
   assert.equal(damaged.status, 1);

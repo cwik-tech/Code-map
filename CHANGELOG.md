@@ -7,12 +7,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Add `code-map check [--base <ref>] [--worktree|--ref <ref>] [--json]` for compact, diff-scoped agent checks listing only high-confidence new issues, likely call-site breaks and affected tests to run.
+- Add `code-map index callers <symbol>` with static source and test callers across TS/JS, Python, Shell and Rust, plus searched-language coverage disclosure on "not found" results.
+- Add bounded, navigation-only Rust and Tauri indexing (`Cargo.toml`, `.rs` items, `#[tauri::command]` handlers paired with frontend `invoke` calls) with zero lint findings.
+- Add Playwright/E2E URL-to-Next.js route candidate links and optional `scripts/ci/boundaries.json` declared boundary inventory links.
+- Add automated multi-language agent precision calibration harness (`calibration/agent-precision.mjs`).
 - Add a codebase index with a brief, folder details, file and symbol lookups, Next.js route candidates, Electron IPC calls, content freshness checks and repository hooks. Refer to [the index reference](docs/codebase-index.md).
 - Read POSIX sh, bash and zsh scripts, also launchers without an extension, with a built-in parser that runs no script. Functions, complexity, failure exits, `source` and script-run dependencies, subcommand dispatch, tools and shell options join the analysis. Refer to [Shell scanning](docs/shell.md).
 - Find the cases of bats, shunit2, bashunit, ShellSpec and ad hoc check-helper shell tests, and link each case to the launcher functions that its action reaches. Shell test scripts are no longer listed as unreadable, unless they have syntax errors.
 
 ### Fixed
 
+- Move `code-map index` storage outside the repository under `<store>/indexes/<worktree-hash>/` so indexing writes zero files or symlinks into mapped checkouts.
+- Keep TS property-access test callbacks active instead of marking them `todo`, resolve local object-literal callbacks and count `fast-check` `fc.assert` assertions.
+- Format `SYNTAX-ERROR` findings with the actual parser name (`shell`, `Python`, `TypeScript`) and `diagnostics[0]` line and message.
+- Parse zsh `=(...)` process substitution and `[[ ... == (#i)... ]]` glob patterns; support Bats `load`, `run -0`/`-<N>`, guarded returns, arithmetic tests and sourced helper functions (`test/lib.zsh`).
+- Resolve Python same-directory sibling imports, `importlib.util.spec_from_file_location`, `SourceFileLoader` and `load_module` path expressions.
+- Discover declared sibling workspace/package roots alongside `src/`, separate scaffold template trees from live source imports, and mark Next.js 16 route/segment exports (including `instant`) and package entry points as `entry-point`.
+- Accept `@types/*` declarations for type-only imports, expand dev/test-support roles (`*.setup.*`, `*-e2e/`, `test-support/`), expand platform env names, and avoid adjective uses of `fixed` in `FIX-WITHOUT-TEST`.
+- Classify snapshot-declared generated/build targets (`*.prisma` `generator { output }`, `dist*`, `tsconfig` `outDir`) as `generated-target` instead of `IMPORT-UNRESOLVED`.
+- Add bounded 1-to-1 semantic matching for renamed/moved test cases in `verify`, and demote `TEST-NO-FAILURE-ASSERTION` and `TEST-UNREACHED` from `high` to `low` severity.
 - Keep the application overview and module Details stable when auxiliary scripts outside the source roots are mapped; retain those files under Other code.
 - Summarize folder Details with counts, subfolders and six largest files, and load the full file list only when expanded.
 - Read purpose comments before any first source statement and skip copyright and license notices.

@@ -18,8 +18,10 @@ code-map index symbol analyzeProject --worktree
 ```
 
 Read the update time and use the check command from the header before trusting a lookup.
-The brief also exists at `.code-map/index/brief.md`. Each checkout keeps its own ignored index.
-Use `index folder`, `index file`, `index symbol`, `index route` and `index channel` before broad source searches.
+The index lives outside the repository under `~/.cache/code-map/indexes/<worktree-hash>/` (or `--store` / `CODE_MAP_STORE` / `XDG_CACHE_HOME`), so `code-map index` writes nothing into the checkout.
+Use `index folder`, `index file`, `index symbol`, `index callers`, `index route` and `index channel` before broad source searches.
+Python and shell symbols are searchable. Rust crates, items and `#[tauri::command]` handlers paired with frontend `invoke` calls are navigation-only (zero lint findings).
+After edits, run `code-map check --worktree` (or `code-map check --base <ref> --json`) for a compact diff-scoped report with only high-confidence new issues, likely call-site breaks and affected tests to run.
 The index helps you find code. Read the source before changing it. UNKNOWN and "not found" do not prove absence.
 Refresh the index before ending a task, unless a hook does this for you.
 Run `code-map index hooks --worktree` to install repository hooks and the shared `AGENTS.md` rules.
@@ -132,10 +134,10 @@ The exact authorized command is `node .code-map-harness/runtime.mjs`.
 Read [the harness guide](docs/harness.md) for schemas and limits.
 Harness results are finite observations. They do not change readiness under `static-baseline-v0`.
 
-## Proposed evidence-v1
+## Optional evidence-v1
 
 Keep `static-baseline-v0` in default requests. Select `evidence-v1` only with `ratingRulesVersion: "ratings-v1"`.
-This rule set is proposed and not approved. It uses isolated behavioral evidence and current human oracle records.
+This rule set stays opt-in. It uses isolated behavioral evidence and current human oracle records.
 It can reach READY only with isolated test reports and four ratings of at least three.
 A model must not run `code-map oracle` to confirm its own expected results. Only a person supplies oracle confirmation.
 Read `docs/verify-evidence-v1.md` in the Code-map checkout for the checks, command, schema and evidence gaps.

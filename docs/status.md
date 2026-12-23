@@ -1,5 +1,23 @@
 # Verification roadmap status
 
+## Agent precision, external index, `code-map check` and coverage updates on 2026-12-23
+
+Implemented the approved repairs and extensions across TypeScript, shell/Bats/zsh, Python, external index storage, reverse callers, navigation-only Rust and Tauri indexing, Playwright E2E route candidate links, optional `scripts/ci/boundaries.json` inventory links, summary ranking, and the diff-scoped `code-map check` command.
+
+| Check | Result |
+| --- | --- |
+| `node --test test/docs.test.mjs` | Exit 0; documentation rule table matches `lib/findings.mjs` |
+| `scripts/trace-check.mjs` via `tests-distributor` | Exit 0; trace `20261223T151654Z-8ffaade78222`; all 45 capabilities (`C01` to `C45`) passed with 0 problems and 0 gaps (2m35s) |
+| Full suite `test/*.test.mjs` via `tests-distributor` | Exit 0; trace `20261223T151654Z-c1575f8fc771`; 2,195 tests, 2,194 passed, 0 failed, 1 skipped (optional installed XState), 227,775 ms (3m47s) |
+| `calibration/agent-precision.mjs` | Exit 0; 6/6 clean and seeded cases passed |
+| Line-count and syntax checks | Every `.mjs` file in `bin/` and `lib/` is `<= 300` lines and passes `node --check` |
+| Live read-only smoke tests (`--store /tmp/code-map-smoke-store`) | `code-minimal-harnesss`: `index` indexed 432 source, 118 test, and 2 Rust files (nav-only); `check` filtered 1,434 leads down to `CLEAN` and 10 tests to run; working tree unchanged. `MarkPDF`: `index` built in 585 tokens; `check` filtered 316 leads down to `CLEAN`; working tree unchanged. `Code-map`: `index callers analyzeProject` returned 5 source callers and 72 test callers; `check` flagged 1 real `CYCLE-VALUE` between `lib/build.mjs` and `lib/codebase-index/collect.mjs` |
+
+Known follow-ups:
+
+- Extracting `htmlScripts` out of `lib/codebase-index/collect.mjs` into a standalone helper will remove the `CYCLE-VALUE` introduced between `lib/build.mjs` and `lib/codebase-index/collect.mjs`.
+- `MarkPDF` keeps `cli/`, `core/`, and `mcp/` without nested `package.json` or `tsconfig.json` files inside those folders, so automatic sibling root discovery currently maps `src` and `electron` only for that layout unless root `tsconfig.*.json` references or `.code-map.json` `roots` are read.
+
 ## Viewer navigation regression on 2026-11-06
 
 The working-tree change on `e961703` restores the source-root overview and module identity when auxiliary code is mapped, and summarizes folder Details. The existing Customer Lens HTML was rendered again from its unchanged embedded scan data. The [navigation guide](../README.md#the-right-hand-panel) describes the controls.

@@ -1,10 +1,11 @@
 // Checks concurrent generation switches and integrity without using the user's analysis store.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, readlinkSync, writeFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture, cli } from './codebase-index-fixtures.mjs';
+import { indexRoot } from '../lib/codebase-index/storage.mjs';
 
 function refresh(f) {
   return new Promise((resolve, reject) => {
@@ -22,18 +23,19 @@ test('AC16 concurrent refreshes publish complete generations and later refreshes
   const results = await Promise.all([refresh(f), refresh(f)]);
   assert.deepEqual(results.map((result) => result.status), [0, 0], JSON.stringify(results));
   assert.equal(f.run('check', '--worktree').status, 0);
-  assert.match(readFileSync(join(f.repo, '.code-map/index/brief.md'), 'utf8'), /Runs|source files/);
-  const previous = readlinkSync(join(f.repo, '.code-map/index/current'));
+  const root = indexRoot(f.repo, f.store);
+  assert.match(readFileSync(join(root, 'brief.md'), 'utf8'), /Runs|source files/);
+  const previous = readlinkSync(join(root, 'current'));
   f.put('src/new.ts', 'export const added = 1;\n');
   assert.equal(f.run('--worktree').status, 0);
-  assert.notEqual(readlinkSync(join(f.repo, '.code-map/index/current')), previous);
-  assert.equal(readdirSync(join(f.repo, '.code-map/index/generations')).length, 1);
+  assert.notEqual(readlinkSync(join(root, 'current')), previous);
+  assert.equal(readdirSync(join(root, 'generations')).length, 1);
 });
 
 test('D7 a damaged brief or folder detail makes the generation missing', (t) => {
   const f = fixture(t);
   assert.equal(f.run('--worktree').status, 0);
-  const root = join(f.repo, '.code-map/index');
+  const root = indexRoot(f.repo, f.store);
   writeFileSync(join(root, 'brief.md'), 'damaged');
   assert.equal(f.run('check', '--worktree').status, 1);
   assert.equal(f.run('--worktree').status, 0);
@@ -42,10 +44,9 @@ test('D7 a damaged brief or folder detail makes the generation missing', (t) => 
   assert.equal(f.run('check', '--worktree').status, 1);
 });
 
-test('AC11 refuses index writes redirected outside the target repository', (t) => {
+test('AC11 refuses index writes when the store is inside the target repository', (t) => {
   const f = fixture(t);
-  symlinkSync(f.home, join(f.repo, '.code-map'));
-  const result = f.run('--worktree');
+  const result = spawnSync(process.execPath, [cli, 'index', '--worktree', '--store', join(f.repo, '.code-map')], { cwd: f.repo, encoding: 'utf8', timeout: 30000 });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /outside the repository/);
 });

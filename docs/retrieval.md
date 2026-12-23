@@ -626,9 +626,9 @@ A pattern finding (refer to [operational patterns and syntax errors](#operationa
 | `IMPORT-NAME-MISSING` | high | graph | C02 | A file imports a name that the imported file does not export, for example after a rename. Local cyclic `export *` barrels retain every reachable named export. Named imports from files with unknown exports (a re-export from a package, CommonJS, a destructured export, `export =`) are skipped and counted as a gap |
 | `TEST-FOCUSED` | high | inventory | C10 | A test case is focused with `.only` |
 | `TEST-EXIT-NOT-RUN` | high | measured | C12 | A measured failure exit never ran in the coverage run |
-| `TEST-NO-FAILURE-ASSERTION` | high | inferred | C09 | Tests reach a function with failure exits, but no failure assertion is tied to it |
+| `TEST-NO-FAILURE-ASSERTION` | low | inferred | C09 | Tests reach a function with failure exits, but no failure assertion is tied to it |
 | `TEST-EXPORT-CANDIDATE` | low | inferred | C09 | An exported function has no static test relationship. Runtime hits are unknown |
-| `TEST-UNREACHED` | high | inferred | C09 | No test reaches a function with failure exits |
+| `TEST-UNREACHED` | low | inferred | C09 | No test reaches a function with failure exits |
 | `ELECTRON-IPC-NO-HANDLER` | high | contract | C26 | A page IPC channel has no main handler |
 | `ELECTRON-IPC-KIND-MISMATCH` | high | contract | C26 | An IPC caller and handler use incompatible kinds |
 | `ELECTRON-IPC-NO-LISTENER` | medium | contract | C26 | A main IPC channel has no page listener |
@@ -1399,7 +1399,7 @@ Read [observed transitions](models.md#observed-xstate-transitions) for fields an
 
 ## Human weakening reviews
 
-The `evidence-v1` profile requires current human reviews for assertion and runner weakening.
+The `evidence-v1` profile requires current human reviews for assertion and runner weakening; it also enforces `forbidInstallScripts` when set in `supplyChain`.
 The `static-baseline-v0` results stay unchanged.
 A model must not write a review record.
 A person uses `code-map review-weakening --entry <weakening ID> --reason <text> --reviewed-by <name>`.

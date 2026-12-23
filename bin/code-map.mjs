@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url';
+import { checkWork } from '../lib/check-command.mjs';
+import { initRepository } from '../lib/init-command.mjs';
 import { indexCli } from '../lib/codebase-index/cli.mjs';
 import { buildSbom } from '../lib/supply/sbom.mjs';
 import { reviewRun } from '../lib/model-review.mjs';
@@ -9,7 +11,6 @@ import { recordWeakening } from '../lib/weakening-command.mjs';
 import { recordOracle } from '../lib/oracle-command.mjs';
 import { mutateWork } from '../lib/mutation/cli.mjs';
 // code-map: a zoomable map of a codebase. Run it inside any Git repository.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { help } from '../lib/cli-help.mjs';
@@ -118,7 +119,8 @@ else if (command === 'electron-probe') {
   const probe = fileURLToPath(new URL('../lib/electron/probe.cjs', import.meta.url));
   process.stdout.write(`${probe}\nCODE_MAP_ELECTRON_REPORT=reports/startup.json ${commandLine(['electron', '--require', probe, '.'])}\n`);
 }
-else if (command === 'init') init();
+else if (command === 'init') initRepository(repository);
+else if (command === 'check') checkWork(repository, config, options, positionals.slice(1));
 else if (command === 'harness') await workerWork(async () => { const result = await harnessWork(repository, config, options, positionals); process.exitCode = result.exitCode; return result.summary; });
 else if (command === 'verify') await verify();
 else if (command === 'sbom') {
@@ -268,24 +270,4 @@ function triageWork(words) {
 async function workerWork(work) {
   try { const summary = await work(); process.stdout.write(JSON.stringify(summary, null, options.compact ? 0 : 2) + '\n'); }
   catch (error) { process.stderr.write(`code-map: ${error instanceof Error ? error.message : String(error)}\n`); process.exitCode = 1; }
-}
-function init() {
-  const configPath = join(repository, '.code-map.json');
-  if (!existsSync(configPath)) {
-    writeFileSync(configPath, JSON.stringify({ descriptions: defaults.descriptions, out: defaults.out }, null, 2) + '\n');
-    process.stdout.write('Created .code-map.json\n');
-  }
-  const packagePath = join(repository, 'package.json');
-  if (!existsSync(packagePath)) { process.stdout.write('No package.json: run `code-map` directly.\n'); return; }
-  const text = readFileSync(packagePath, 'utf8');
-  const parsed = JSON.parse(text);
-  if (parsed.scripts?.map) { process.stdout.write(`package.json already has "map": "${parsed.scripts.map}"\n`); return; }
-  // Insert the line in place so the file keeps its own formatting; fall back to rewriting it.
-  const scripts = /("scripts"\s*:\s*\{)(\s*)/.exec(text);
-  const hasScripts = parsed.scripts && Object.keys(parsed.scripts).length > 0;
-  const updated = scripts && hasScripts && scripts[2].includes('\n')
-    ? text.replace(scripts[0], `${scripts[1]}${scripts[2]}"map": "code-map",${scripts[2]}`)
-    : JSON.stringify({ ...parsed, scripts: { ...parsed.scripts, map: 'code-map' } }, null, 2) + '\n';
-  writeFileSync(packagePath, updated);
-  process.stdout.write('Added "map": "code-map" to package.json. Run: npm run map\n');
 }

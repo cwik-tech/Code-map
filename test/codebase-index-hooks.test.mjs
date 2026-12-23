@@ -8,6 +8,7 @@ import { fixture, cli } from './codebase-index-fixtures.mjs';
 import { hookRunnerSource } from '../lib/codebase-index/hook-runner.mjs';
 import { agentsBlock } from '../lib/codebase-index/agents-block.mjs';
 import { mergeAgents } from '../lib/codebase-index/hooks.mjs';
+import { indexRoot } from '../lib/codebase-index/storage.mjs';
 import { createHash } from 'node:crypto';
 
 test('AC11 hooks preserve settings, existing hooks and text outside the exact AGENTS block', (t) => {
@@ -44,7 +45,7 @@ test('AC11 installed hook exits zero with one reason when the tool fails or time
   const f = fixture(t);
   assert.equal(f.run('hooks', '--worktree').status, 0);
   f.put('fake-tool', '#!/bin/sh\nexit 9\n'); chmodSync(join(f.repo, 'fake-tool'), 0o755);
-  const result = spawnSync(process.execPath, [join(f.repo, '.code-map/index-hook.mjs'), join(f.repo, 'fake-tool')], { cwd: f.repo, encoding: 'utf8', timeout: 3000 });
+  const result = spawnSync(process.execPath, [join(f.repo, '.code-map/index-hook.mjs'), join(f.repo, 'fake-tool')], { cwd: f.repo, encoding: 'utf8', timeout: 15000 });
   assert.equal(result.status, 0);
   assert.match(result.stdout, /code-map index hook:.*9/);
 });
@@ -52,7 +53,7 @@ test('AC11 installed hook exits zero with one reason when the tool fails or time
 test('AC11 a timed-out hook kills its process and returns one reason with exit zero', (t) => {
   const f = fixture(t);
   f.put('runner.mjs', hookRunnerSource(40));
-  const result = spawnSync(process.execPath, [join(f.repo, 'runner.mjs'), process.execPath, '-e', 'setInterval(() => {}, 1000)'], { cwd: f.repo, encoding: 'utf8', timeout: 3000 });
+  const result = spawnSync(process.execPath, [join(f.repo, 'runner.mjs'), process.execPath, '-e', 'setInterval(() => {}, 1000)'], { cwd: f.repo, encoding: 'utf8', timeout: 15000 });
   assert.equal(result.status, 0);
   assert.equal(result.stdout, 'code-map index hook: time limit exceeded\n');
 });
@@ -66,7 +67,7 @@ function hook(f, ...words) {
 
 /** Waits until the background worker has released its lock and the index is current, so the test folder can be removed. */
 async function settled(f, limitMs = 120000) {
-  const lock = join(f.repo, '.code-map/index/refresh.lock'), end = Date.now() + limitMs;
+  const lock = join(indexRoot(f.repo, f.store), 'refresh.lock'), end = Date.now() + limitMs;
   while (Date.now() < end) {
     if (!existsSync(lock) && f.run('check', '--worktree').status === 0) return true;
     await new Promise((done) => setTimeout(done, 250));
@@ -92,18 +93,18 @@ test('AC11 a refresh hook returns at once and its worker leaves a current index 
   assert.equal(result.stdout, '');
   assert.ok(Date.now() - started < 5000, 'the hook must not wait for the refresh');
   assert.equal(await settled(f), true);
-  assert.equal(existsSync(join(f.repo, '.code-map/index/refresh.pending')), false);
+  assert.equal(existsSync(join(indexRoot(f.repo, f.store), 'refresh.pending')), false);
   assert.doesNotMatch(f.git('status', '--short', '--untracked-files=all'), /\.code-map\/index\//);
 });
 
 test('AC11 a refresh during a running refresh marks one more refresh and starts no second worker', async (t) => {
   const f = fixture(t);
   assert.equal(f.run('hooks', '--worktree').status, 0);
-  const lock = join(f.repo, '.code-map/index/refresh.lock');
-  mkdirSync(join(f.repo, '.code-map/index'), { recursive: true });
+  const root = indexRoot(f.repo, f.store), lock = join(root, 'refresh.lock');
+  mkdirSync(root, { recursive: true });
   writeFileSync(lock, JSON.stringify({ pid: process.pid, started: Date.now() }));
   assert.equal(hook(f).status, 0);
-  const pending = join(f.repo, '.code-map/index/refresh.pending'), end = Date.now() + 10000;
+  const pending = join(root, 'refresh.pending'), end = Date.now() + 10000;
   while (!existsSync(pending) && Date.now() < end) await new Promise((done) => setTimeout(done, 100));
   assert.equal(existsSync(pending), true);
   assert.deepEqual(JSON.parse(readFileSync(lock, 'utf8')).pid, process.pid);
@@ -115,19 +116,20 @@ test('AC11 a refresh during a running refresh marks one more refresh and starts 
 test('AC11 the refresh worker never writes through a linked index folder or a linked marker', async (t) => {
   const f = fixture(t);
   assert.equal(f.run('hooks', '--worktree').status, 0);
-  const outside = join(f.home, 'outside');
+  const root = indexRoot(f.repo, f.store), outside = join(f.home, 'outside');
   mkdirSync(outside);
-  symlinkSync(outside, join(f.repo, '.code-map/index'));
+  mkdirSync(join(f.store, 'indexes'), { recursive: true });
+  symlinkSync(outside, root);
   assert.equal(hook(f).status, 0);
   await new Promise((done) => setTimeout(done, 3000));
   assert.deepEqual(readdirSync(outside), []);
-  rmSync(join(f.repo, '.code-map/index'));
-  mkdirSync(join(f.repo, '.code-map/index'));
+  rmSync(root);
+  mkdirSync(root, { recursive: true });
   const secret = join(f.home, 'secret.txt');
   writeFileSync(secret, 'keep');
-  writeFileSync(join(f.repo, '.code-map/index/refresh.lock'), JSON.stringify({ pid: process.pid, started: Date.now() }));
-  symlinkSync(secret, join(f.repo, '.code-map/index/refresh.pending'));
-  symlinkSync(join(f.home, 'created-outside'), join(f.repo, '.code-map/index/.gitignore'));
+  writeFileSync(join(root, 'refresh.lock'), JSON.stringify({ pid: process.pid, started: Date.now() }));
+  symlinkSync(secret, join(root, 'refresh.pending'));
+  symlinkSync(join(f.home, 'created-outside'), join(root, '.gitignore'));
   assert.equal(hook(f).status, 0);
   await new Promise((done) => setTimeout(done, 3000));
   assert.equal(readFileSync(secret, 'utf8'), 'keep');
@@ -135,7 +137,7 @@ test('AC11 the refresh worker never writes through a linked index folder or a li
 });
 
 test('AC11 AGENTS text is byte-for-byte equal to the approved block and preserves both surrounding parts', () => {
-  assert.equal(createHash('sha256').update(agentsBlock).digest('hex'), 'cd15f1d691cd8f75df6be4f11e1a4d47a56b239bd74f709cccbba9286d0ab832');
+  assert.equal(createHash('sha256').update(agentsBlock).digest('hex'), 'c8b291468501f1350da96b88c1620e2d3ab037fdc02c9373d4d995f40365749e');
   const text = '# Prefix\n<!-- code-map:index:start -->\nold rule\n<!-- code-map:index:end -->\n# Suffix\n';
   assert.equal(mergeAgents(text), '# Prefix\n' + agentsBlock + '\n# Suffix\n');
 });

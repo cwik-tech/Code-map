@@ -1,24 +1,25 @@
 // Checks the public CLI, stored facts and annotation rules on isolated repositories.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { analyzeFile, createResolver } from '../lib/analyze.mjs';
 import { fixture, cli } from './codebase-index-fixtures.mjs';
 import { spawnSync } from 'node:child_process';
-import { readIndex } from '../lib/codebase-index/storage.mjs';
+import { indexRoot, readIndex } from '../lib/codebase-index/storage.mjs';
 import { loadAnalysis } from '../lib/store.mjs';
 
 test('AC7 AC8 AC16 refresh publishes a readable brief and independent file facts without changing analysis identity', (t) => {
   const f = fixture(t), result = f.run('--worktree');
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^Code-map index/);
-  const brief = readFileSync(join(f.repo, '.code-map/index/brief.md'), 'utf8');
+  assert.equal(existsSync(join(f.repo, '.code-map')), false, 'index writes nothing into the repository');
+  const brief = readFileSync(join(indexRoot(f.repo, f.store), 'brief.md'), 'utf8');
   assert.match(brief, /Updated:.*\nCode:/);
   assert.match(brief, /index check --worktree --store/);
   assert.equal(f.git('status', '--porcelain'), '');
   assert.equal(f.run('check', '--worktree').status, 0);
-  rmSync(f.store, { recursive: true, force: true });
+  rmSync(join(f.store, 'analyses'), { recursive: true, force: true });
   const file = f.run('file', 'src/run.ts', '--json');
   assert.equal(file.status, 0, file.stderr);
   const output = JSON.parse(file.stdout);
@@ -78,7 +79,7 @@ test('AC8 AC16 copied facts equal stored analysis and derived facts equal source
   assert.equal(inspect.status, 0, inspect.stderr);
   const before = JSON.parse(inspect.stdout).analysis.id;
   assert.equal(f.run('--worktree').status, 0);
-  const index = readIndex(f.repo), stored = loadAnalysis(f.store, before);
+  const index = readIndex(f.repo, f.store), stored = loadAnalysis(f.store, before);
   assert.equal(index.analysisId, before);
   assert.equal(index.files.length, 4);
   for (const path of ['src/run.ts', 'src/old.ts', 'src/stale.ts', 'src/user.ts']) {
@@ -108,7 +109,7 @@ test('AC8 AC16 copied facts equal stored analysis and derived facts equal source
   assert.match(f.run('file', 'prisma/schema.prisma').stdout, /Item/);
   f.put('docs/code-map/descriptions.json', JSON.stringify({ files: { 'src/old.ts': 'Revises the old purpose.', 'src/run.ts': 'A lower-priority description.' } }));
   assert.equal(f.run('--worktree').status, 0);
-  const refreshed = readIndex(f.repo);
+  const refreshed = readIndex(f.repo, f.store);
   assert.equal(refreshed.files.find((item) => item.path === 'src/old.ts').purpose, 'Revises the old purpose.');
   assert.equal(refreshed.files.find((item) => item.path === 'src/run.ts').purpose, 'Runs the task.');
 });

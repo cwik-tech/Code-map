@@ -9,10 +9,11 @@ Find work that a file-by-file review could miss: consumers to update, dependenci
 
 ## Find code with the index
 
-At session start, read `code-map index brief --worktree` or `.code-map/index/brief.md` when a hook did not load it.
+At session start, read `code-map index brief --worktree`. The index lives outside the repository under `~/.cache/code-map/indexes/<worktree-hash>/` (or `$CODE_MAP_STORE` / `--store`).
 Read the update time and run the check command in its header. Refresh a missing or stale index with `code-map index --worktree`.
-Use `index folder`, `index file`, `index symbol`, `index route` or `index channel` before broad searches.
-Read the code before changing it. UNKNOWN or "not found" requires a source search.
+Use `index folder`, `index file`, `index symbol`, `index callers`, `index route` or `index channel` before broad searches.
+Python and shell symbols appear in `index symbol` and `index callers`. Rust crates, items and `#[tauri::command]` handlers are indexed for navigation only (zero lint findings).
+Read the code before changing it. UNKNOWN or "not found" states searched languages and requires a source search.
 Before ending a task, refresh the index unless a hook does this for you.
 Read [the index reference](references/index.md) for selectors, budgets, hooks and evidence limits.
 
@@ -20,6 +21,7 @@ Read [the index reference](references/index.md) for selectors, budgets, hooks an
 
 | Situation | Command |
 | --- | --- |
+| Fast post-edit or pre-commit check (default for agents) | `code-map check --worktree` (auto-selects `HEAD` when dirty, or merge-base with `main`). Add `--json` for structured output |
 | A structural check after major work | `code-map inspect --worktree --summary --store <folder outside the repo>` (or `--ref HEAD`). Then run only the printed `next` commands that your question needs |
 | All findings of one rule | `code-map inspect --analysis <id> --findings --rule <rule id> --limit 50 --offset 0`. Increase `--offset` for the next page |
 | One finding with its evidence | `code-map inspect --analysis <id> --finding <finding id>`, then `--part <name>` for a complete list, a page at a time |
@@ -127,7 +129,7 @@ Bound harness results are information only under `static-baseline-v0`.
 ## The evidence-v1 rule set
 
 Keep `static-baseline-v0` in default requests. Select `evidence-v1` only with `"profileId": "evidence-v1"` and `ratingRulesVersion: "ratings-v1"`.
-The user accepted this rule set on 2026-10-23. It stays opt-in. It uses isolated behavioral evidence and current human oracle records.
+The `evidence-v1` rule set stays opt-in. It uses isolated behavioral evidence and current human oracle records, and it enforces `forbidInstallScripts` when configured.
 It can reach READY only with isolated test reports and four ratings of at least three.
 A model must not run `code-map oracle` to confirm its own expected results. Only a person supplies oracle confirmation.
 Read `docs/verify-evidence-v1.md` in the Code-map checkout for the checks, command, schema and evidence gaps.

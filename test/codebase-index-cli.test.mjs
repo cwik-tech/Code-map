@@ -1,4 +1,4 @@
-// Exercises all nine public commands on representative framework and mixed-language repositories.
+// Exercises all ten public commands on representative framework and mixed-language repositories.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
@@ -11,10 +11,10 @@ const cases = [
   ['Electron', { 'package.json': '{"name":"electron-fixture","main":"src/run.ts","devDependencies":{"electron":"40.0.0"}}' }],
   ['mixed TypeScript and Python', { 'service/a.py': 'def run():\n    return 1\n' }],
 ];
-for (const [name, files] of cases) test(`AC7 AC15 all nine commands work on a ${name} fixture`, (t) => {
+for (const [name, files] of cases) test(`AC7 AC15 all ten commands work on a ${name} fixture`, (t) => {
   const f = fixture(t, files);
   assert.equal(f.run('--worktree').status, 0);
-  for (const args of [['brief'], ['folder', 'src'], ['file', 'src/run.ts'], ['symbol', 'run'], ['route', '/'], ['channel', 'open'], ['hooks']]) {
+  for (const args of [['brief'], ['folder', 'src'], ['file', 'src/run.ts'], ['symbol', 'run'], ['callers', 'run'], ['route', '/'], ['channel', 'open'], ['hooks']]) {
     const result = f.run(...args, '--worktree');
     assert.equal(result.status, 0, `${args}: ${result.stderr}`);
     assert.match(result.stdout, /^Code-map index/);
@@ -26,10 +26,10 @@ for (const [name, files] of cases) test(`AC7 AC15 all nine commands work on a ${
   assert.equal(check.stdout.trim().split('\n').length, 1);
 });
 
-test('AC12 help exposes exactly nine index command lines for an agent harness', () => {
+test('AC12 help exposes exactly ten index command lines for an agent harness', () => {
   const result = spawnSync(process.execPath, [cli, 'help'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.split('\n').filter((line) => line.startsWith('  code-map index')).length, 9);
+  assert.equal(result.stdout.split('\n').filter((line) => line.startsWith('  code-map index')).length, 10);
   const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'));
   assert.deepEqual(Object.keys(manifest.dependencies), ['typescript']);
 });

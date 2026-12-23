@@ -13,9 +13,10 @@ Run these commands inside the target Git repository:
 | `code-map index brief` | Print the brief |
 | `code-map index folder lib` | List direct children of a folder, without subfolders |
 | `code-map index file lib/analyze.mjs` | Print purpose, size, export signatures, imports, importers, tests and history |
-| `code-map index symbol analyzeFile` | Find exact exported or declared names |
-| `code-map index route /settings` | List static Next.js route candidates and their parents |
-| `code-map index channel open-file` | List matching Electron IPC calls and process evidence |
+| `code-map index symbol analyzeFile` | Find exact exported or declared names across TS/JS, Python, Shell and Rust |
+| `code-map index callers analyzeFile` | Find static source and test callers of a symbol |
+| `code-map index route /settings` | List static Next.js route candidates, their parents and Playwright E2E candidate links |
+| `code-map index channel open-file` | List matching Electron IPC calls and Tauri command handlers paired with `invoke` calls |
 | `code-map index check` | Check structural freshness with one line and an exit code |
 | `code-map index hooks --worktree` | Merge repository agent hooks and offer a Git hook |
 
@@ -85,18 +86,20 @@ Process labels come from value-import reachability from resolved main and preloa
 Both entries reaching a file gives "shared". Unresolved entries give "unknown".
 An unreached page endpoint gets "page, process not proven". A missing handler is not proof of runtime absence.
 
-Python files retain language, lines, imports and importers when the interpreter is available.
-Without an interpreter, the brief states that Python facts are unavailable.
-Python docstrings, public-name lookup and web routes belong to phase 2. The index adds no shell facts.
+Python and shell source files, symbols and test files are included in the index.
+Rust crates, items and `#[tauri::command]` handlers are indexed for navigation only and emit zero lint findings.
+"Not found" messages list the searched languages and indexed file counts.
 
 ## Storage and recovery
 
-Each checkout owns `.code-map/index/`. Its own `.gitignore` contains `*`. The repository's ignore file stays unchanged.
-The heavy analysis store stays outside the repository. Lookups continue after that store removes an analysis.
+Each checkout stores its index outside the repository under `<store>/indexes/<worktree-hash>/` (default `~/.cache/code-map/indexes/<worktree-hash>/`).
+No files or symlinks are written inside the working tree during `code-map index`.
+The store honors `--store`, `CODE_MAP_STORE` and `XDG_CACHE_HOME`.
+The heavy analysis store stays separate in `<store>/analyses/`. Lookups continue after that store removes an analysis.
 
 Each refresh writes a complete generation with lookup records, a brief, folder details and content checksums.
 One atomic symlink replacement selects the current generation.
-`.code-map/index/brief.md` and `.code-map/index/folders/` resolve through that pointer for plain file reads.
+`<store>/indexes/<worktree-hash>/brief.md` and `folders/` resolve through that pointer.
 Folder filenames use path digests. The records in `current/index.json` retain the original folder and file paths.
 CLI readers load one validated generation into memory. A concurrent removal causes a retry from the current pointer.
 Only previously published generations can be pruned. An overlapping writer's incomplete generation is retained until publication.
@@ -125,7 +128,7 @@ The installer preserves existing Claude and Codex settings and appends missing `
 The session-start runner loads `code-map index brief --worktree`.
 When the index is missing or damaged, it starts a background refresh and prints one line about it, so the session does not wait for the first build.
 The Stop runner and the Git pre-commit hook start `code-map index --worktree` in a detached background worker and return at once.
-The worker holds `.code-map/index/refresh.lock`. A refresh request during a running refresh writes `refresh.pending`, and the worker then refreshes again, up to three times.
+The worker holds `refresh.lock` inside `<store>/indexes/<worktree-hash>/`. A refresh request during a running refresh writes `refresh.pending`, and the worker then refreshes again, up to three times.
 A lock whose process has ended, or that is older than the refresh time limit, is replaced.
 The installer also creates or replaces only the marked codebase-index block in `AGENTS.md`.
 The annotation rules require a source header and a doc comment for each exported declaration.
